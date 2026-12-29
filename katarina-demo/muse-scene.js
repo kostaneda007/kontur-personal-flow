@@ -6,12 +6,12 @@ const clamp01 = n => Math.min(1, Math.max(0, Number(n) || 0));
 const ease = t => t * t * (3 - 2 * t);
 const lerp = (a,b,t) => a+(b-a)*t;
 const TURN = Math.PI * 2;
-const HOVER = Math.PI / 10;
+const HOVER = Math.PI * 40 / 180;
 
 /** Math only; p=1 is exactly one revolution. Reduced-motion mode stays still. */
 export function musePose(progress, direction, reducedMotion = false) {
   const p = reducedMotion ? 0 : ease(clamp01(progress));
-  const hover = reducedMotion ? 0 : direction === 'left' ? HOVER : direction === 'right' ? -HOVER : 0;
+  const hover = reducedMotion ? 0 : direction === 'left' ? -HOVER : direction === 'right' ? HOVER : 0;
   return { p, yaw: p * TURN + hover * (1 - 0.75 * p) };
 }
 
@@ -44,7 +44,7 @@ function mountMuse() {
 
   const media = window.matchMedia('(prefers-reduced-motion: reduce)');
   let reduced = media.matches;
-  let progress = 0, direction = '', state = musePose(progress, direction, reduced);
+  let progress = clamp01(parseFloat(getComputedStyle(host).getPropertyValue('--p'))), direction = '', state = musePose(progress, direction, reduced);
   let desired = {...state}, renderer, loaded = false, lost = false, failed = false;
   let visible = true, raf = 0, lastTime = 0, resized = true;
   let bounds, height = 1, width = 1, depth = 1;
@@ -92,17 +92,17 @@ function mountMuse() {
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.13;
+    renderer.toneMappingExposure = 1.02;
     scene = new THREE.Scene();
     camera = new THREE.PerspectiveCamera(32, 1, .01, 100);
     pivot = new THREE.Group();
     scene.add(pivot);
-    const ambient = new THREE.HemisphereLight(0xfff8ec, 0x9a8f80, 2.25);
-    const key = new THREE.DirectionalLight(0xfff3e4, 3.2);
+    const ambient = new THREE.HemisphereLight(0xf5f9ff, 0x777e89, 1.05);
+    const key = new THREE.DirectionalLight(0xffffff, 2.65);
     key.position.set(-2.2, 2.8, 3.3);
-    const fill = new THREE.DirectionalLight(0xfaf5ef, 1.15);
+    const fill = new THREE.DirectionalLight(0xeaf0ff, .55);
     fill.position.set(1.7, 1.1, 2.2);
-    const rim = new THREE.DirectionalLight(0xffe6c6, 1.35);
+    const rim = new THREE.DirectionalLight(0xfafcff, 1.65);
     rim.position.set(1.4, 1.7, -2.7);
     scene.add(ambient, key, fill, rim);
   } catch (e) {
@@ -202,6 +202,7 @@ function mountMuse() {
         if (!o.isMesh) return;
         // The GLB preserves the ivory cloak as a distinct alpha BLEND mesh.
         for (const mat of Array.isArray(o.material) ? o.material : [o.material]) {
+          if (mat?.color) mat.color.setRGB(.97, .98, 1.0);
           if (mat?.transparent) {
             mat.depthWrite = false;
             o.renderOrder = 1;
