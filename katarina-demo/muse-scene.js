@@ -30,16 +30,18 @@ function mountMuse() {
   });
 
   // Preserve the exact existing fallback inline visibility state.
-  const priorVisibility = fallback?.style.visibility ?? '';
+  const priorVisibility = 'visible';
   const fallbackVisible = () => {
     canvas.style.opacity = '0';
     if (fallback) fallback.style.visibility = priorVisibility;
     host.removeAttribute('data-muse-rendered');
+    host.dataset.museFailed = 'true';
   };
   const rendered = () => {
     canvas.style.opacity = '1';
     if (fallback) fallback.style.visibility = 'hidden';
     host.dataset.museRendered = 'true';
+    host.removeAttribute('data-muse-failed');
   };
 
   const media = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -50,7 +52,7 @@ function mountMuse() {
   let bounds, height = 1, width = 1, depth = 1;
   let frameWidth = 0, frameHeight = 0, firstFrame = true;
 
-  let scene, camera, pivot;
+  let scene, camera, pivot, key, fill;
   function invalidate() {
     if (!raf && loaded && !lost && !failed && visible && !document.hidden) {
       raf = requestAnimationFrame(draw);
@@ -98,10 +100,10 @@ function mountMuse() {
     pivot = new THREE.Group();
     scene.add(pivot);
     const ambient = new THREE.HemisphereLight(0xf5f9ff, 0x777e89, 1.05);
-    const key = new THREE.DirectionalLight(0xffffff, 2.65);
-    key.position.set(-2.2, 2.8, 3.3);
-    const fill = new THREE.DirectionalLight(0xeaf0ff, .55);
-    fill.position.set(1.7, 1.1, 2.2);
+    key = new THREE.DirectionalLight(0xffffff, 2.65);
+    key.position.set(-3.3, 2.6, 2.4);
+    fill = new THREE.DirectionalLight(0xffffff, .55);
+    fill.position.set(3.3, 2.6, 2.4);
     const rim = new THREE.DirectionalLight(0xfafcff, 1.65);
     rim.position.set(1.4, 1.7, -2.7);
     scene.add(ambient, key, fill, rim);
@@ -159,6 +161,12 @@ function mountMuse() {
     const settled = Math.abs(state.p-desired.p) < .0004 && Math.abs(state.yaw-desired.yaw) < .003;
     if (settled) state = {...desired};
     pivot.rotation.y = state.yaw;
+    // The light follows the same eased hover state as the actual model,
+    // from the direction the selected service is displayed.
+    const side = Math.max(-1, Math.min(1, (state.yaw - state.p * TURN) / HOVER)) * (1 - state.p);
+    const left = Math.max(0, -side), right = Math.max(0, side);
+    key.intensity = 2.65 + .85 * left - 2.30 * right;
+    fill.intensity = .55 - .20 * left + 2.95 * right;
 
     // Model is centred at the origin; face is near top +0.40 * model height.
     const tan = Math.tan(THREE.MathUtils.degToRad(camera.fov * .5));
