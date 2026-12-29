@@ -55,18 +55,21 @@ function mountMuse() {
   let bounds, height = 1, width = 1, depth = 1;
   let frameWidth = 0, frameHeight = 0, firstFrame = true;
 
-  let scene, camera, pivot, key, fill;
+  let scene, camera, pivot, key, fill, ambient, rim;
+  const museMaterials=new Set();
+  function updateTheme(){const light=document.documentElement.dataset.katarinaTheme==="light";for(const mat of museMaterials){if(light)mat.color.setHex(0x213b63);else mat.color.setRGB(.94,.92,.87)}if(key&&fill&&ambient&&rim){key.color.setHex(light?0xcadfff:0xffd5a5);key.intensity=light?3.15:3.60;fill.color.setHex(light?0x9bb7df:0xa6c8ed);fill.intensity=light?.88:.72;ambient.color.setHex(light?0xc1d4ed:0x8eabcd);ambient.groundColor.setHex(light?0x142641:0x1b1715);rim.color.setHex(light?0xe0eaff:0xc8daf1)}invalidate()}
+  window.addEventListener("katarina-theme",updateTheme);
   let journeyState=null, heroVisible=true, journeyYaw=null, journeyPitch=null;
   const finePointer=matchMedia("(hover: hover) and (pointer: fine)");
   let pointerX=0,pointerY=0,pointerYaw=0,pointerPitch=0;
   const silhouette=[]; const projected=new THREE.Vector3();
   function resetPointer(){pointerX=0;pointerY=0;invalidate()}
-  window.addEventListener("pointermove",e=>{if(reduced||!finePointer.matches||e.pointerType!=="mouse")return;const x=2*e.clientX/Math.max(1,innerWidth)-1,y=2*e.clientY/Math.max(1,innerHeight)-1; if(Math.abs(x-pointerX)+Math.abs(y-pointerY)<.025)return;pointerX=x;pointerY=y;invalidate()},{passive:true});
+  window.addEventListener("pointermove",e=>{if(reduced||!finePointer.matches||e.pointerType!=="mouse")return;const x=2*e.clientX/Math.max(1,innerWidth)-1,y=2*e.clientY/Math.max(1,innerHeight)-1; if(Math.abs(x-pointerX)+Math.abs(y-pointerY)<.025)return;pointerX=x;pointerY=y;noteActivity()},{passive:true});
   document.documentElement.addEventListener("pointerleave",resetPointer,{passive:true});
   window.addEventListener("blur",resetPointer);
   // A low-energy, temporary idle breath only in the clearly visible compositions.
-  const IDLE_DELAY=320, IDLE_DURATION=18000, IDLE_INTERVAL=1000/12;
-  let idleTimer=0, activityAt=performance.now(), idleRoll=0;
+  const IDLE_DELAY=450, IDLE_DURATION=30000, IDLE_INTERVAL=1000/12;
+  let idleTimer=0, activityAt=performance.now(), idleRoll=0,idleFloat=0;
   function clearIdle(){if(idleTimer){clearTimeout(idleTimer);idleTimer=0;}}
   function noteActivity(){activityAt=performance.now();clearIdle();invalidate();}
   function canSway(){
@@ -127,7 +130,7 @@ function mountMuse() {
   const motionChanged = e => {
     reduced = e.matches;
     clearIdle();
-    if(reduced){idleRoll=0;pointerYaw=pointerPitch=pointerX=pointerY=0;}else{activityAt=performance.now();}
+    if(reduced){idleRoll=idleFloat=0;pointerYaw=pointerPitch=pointerX=pointerY=0;}else{activityAt=performance.now();}
     canvas.style.transition = reduced ? 'none' : 'opacity 220ms ease';
     setPose();
   };
@@ -157,7 +160,7 @@ function mountMuse() {
     camera = new THREE.PerspectiveCamera(32, 1, .01, 100);
     pivot = new THREE.Group();
     scene.add(pivot);
-    const ambient = new THREE.HemisphereLight(0x8eabcd, 0x1b1715, .42);
+    ambient = new THREE.HemisphereLight(0x8eabcd, 0x1b1715, .42);
     // Studio sculpture rig: warm key above the selected side; cool bounced fill.
     key = new THREE.DirectionalLight(0xffd5a5, 3.60);
     key.position.set(3.9, 3.5, 2.0);
@@ -167,7 +170,7 @@ function mountMuse() {
     key.shadow.camera.updateProjectionMatrix(); key.shadow.bias = -.00012; key.shadow.normalBias = .004;
     fill = new THREE.DirectionalLight(0xa6c8ed, .72);
     fill.position.set(-3.2, 1.1, 2.0);
-    const rim = new THREE.DirectionalLight(0xc8daf1, .40);
+    rim = new THREE.DirectionalLight(0xc8daf1, .40);
     rim.position.set(1.4, 2.1, -3);
     scene.add(ambient, key, fill, rim);
   } catch (e) {
@@ -230,25 +233,29 @@ function mountMuse() {
     if(cue){const delta=Math.atan2(Math.sin(cue.yaw-journeyYaw),Math.cos(cue.yaw-journeyYaw));journeyYaw=(journeyYaw??state.yaw)+delta*k;journeyPitch=lerp(journeyPitch??0,cue.pitch,k);settled=settled&&Math.abs(delta)<.003&&Math.abs(journeyPitch-cue.pitch)<.003;}
     // Cursor only adds a small look in free, clear poses.
     const free=(!reduced&&finePointer.matches)?(cue?clamp01(cue.freeLook)*(cue.alpha>.85&&cue.blur<1?1:0):(!direction?1-ease(clamp01((state.p-.30)/.20)):0)):0;
-    const targetYaw=pointerX*Math.PI*8/180*free,targetPitch=-pointerY*Math.PI*2/180*free;
-    const pk=firstFrame||reduced?1:1-Math.exp(-7*dt);
+    const targetYaw=pointerX*Math.PI*12/180*free,targetPitch=-pointerY*Math.PI*3/180*free;
+    const pk=firstFrame||reduced?1:1-Math.exp(-4.8*dt);
     pointerYaw=lerp(pointerYaw,targetYaw,pk);pointerPitch=lerp(pointerPitch,targetPitch,pk);
     if(Math.abs(pointerYaw-targetYaw)<.001)pointerYaw=targetYaw;else settled=false;
     if(Math.abs(pointerPitch-targetPitch)<.001)pointerPitch=targetPitch;else settled=false;
     pivot.rotation.y = (cue?journeyYaw:state.yaw)+pointerYaw;
-    // Gentle lateral lean, ±1.15° over six seconds, with a quiet fade-in/out.
+    // Gentle lateral lean, ±1.8° over 7.5 seconds, with a quiet fade-in/out.
     // The regular scroll render always wins; idle rendering is limited to 12fps.
     const elapsed=t-activityAt;
     const idleAge=Math.max(0,elapsed-IDLE_DELAY);
     const swayActive=settled&&canSway()&&elapsed>=IDLE_DELAY&&elapsed<IDLE_DURATION;
-    const envelope=swayActive?ease(clamp01(idleAge/900))*ease(clamp01((IDLE_DURATION-elapsed)/1400)):0;
-    const desiredRoll=Math.PI*1.15/180*Math.sin(idleAge*Math.PI*2/6000)*envelope;
+    const envelope=swayActive?ease(clamp01(idleAge/1500))*ease(clamp01((IDLE_DURATION-elapsed)/1900)):0;
+    const desiredRoll=Math.PI*1.8/180*Math.sin(idleAge*Math.PI*2/7500)*envelope;
     idleRoll=reduced?0:(swayActive?desiredRoll:lerp(idleRoll,0,k));
     if(Math.abs(idleRoll)<.0002&&!swayActive)idleRoll=0;
     pivot.rotation.z=idleRoll;
+    const desiredFloat=height*.008*Math.sin(idleAge*Math.PI*2/7500+Math.PI/2)*envelope;
+    idleFloat=reduced?0:(swayActive?desiredFloat:lerp(idleFloat,0,k));
+    if(!swayActive&&Math.abs(idleFloat)<height*.0002)idleFloat=0;
+    pivot.position.y=idleFloat;
     // A non-idle render may ease the previous lean back to neutral, but never
     // prolong a blurred or hidden idle animation.
-    if(!swayActive&&Math.abs(idleRoll)>.0002&&canSway())settled=false;
+    if(!swayActive&&(Math.abs(idleRoll)>.0002||Math.abs(idleFloat)>height*.0002)&&canSway())settled=false;
     // Feet gently approach the viewer at the start; fade the pitch out into the portrait.
     pivot.rotation.x = (cue?journeyPitch:(Math.PI / 180) * (-20 + 12 * Math.min(1, Math.abs(state.side))) * (1 - state.p))+pointerPitch;
     // The light follows the same eased hover state as the actual model,
@@ -308,7 +315,7 @@ function mountMuse() {
         if (!o.isMesh) return;
         // The GLB preserves the ivory cloak as a distinct alpha BLEND mesh.
         for (const mat of Array.isArray(o.material) ? o.material : [o.material]) {
-          if (mat?.color) mat.color.setRGB(.94, .92, .87);
+          if (mat?.color) {mat.color.setRGB(.94, .92, .87);museMaterials.add(mat)}
           o.receiveShadow = true;
           o.castShadow = !mat?.transparent;
           if (mat?.transparent) {
@@ -321,6 +328,7 @@ function mountMuse() {
       model.updateWorldMatrix(true,true);
       model.traverse(o=>{if(!o.isMesh||!o.geometry?.attributes?.position)return;const pos=o.geometry.attributes.position,step=Math.max(1,Math.floor(pos.count/1800));for(let i=0;i<pos.count;i+=step){const p=new THREE.Vector3().fromBufferAttribute(pos,i).applyMatrix4(o.matrixWorld);if(p.y>-height*.08)silhouette.push(p);}});
       loaded = true;
+      updateTheme();
       state = {...desired};
       invalidate();
     } catch (e) { fail(e); }
