@@ -211,11 +211,12 @@ function mountMuse() {
     const closeVisibleHeight = Math.max(height * (mobile ? .46 : .37), height * .32 / Math.max(aspect, .1));
     let viewHeight = lerp(fullVisibleHeight, closeVisibleHeight, state.p);
     let lookY = height * (lerp(mobile?-.14:-.005, mobile ? .35 : .40, state.p));
-    if(cue?.mode==="waist"){viewHeight=Math.max(height*.65,width/Math.max(aspect*.85,.2));lookY=height*.24;}else if(cue?.mode==="full"){viewHeight=fullVisibleHeight;lookY=0;}else if(cue?.mode==="portrait"){viewHeight=closeVisibleHeight;lookY=height*.39;}
+    if(cue?.mode==="waist"){viewHeight=Math.max(height*.65,width/Math.max(aspect*.85,.2));lookY=height*.24;}else if(cue?.mode==="full"){viewHeight=fullVisibleHeight;lookY=0;}else if(cue?.mode==="portrait"){viewHeight=closeVisibleHeight;lookY=height*.40;}
+    if(cue?.mode==="path"){viewHeight=lerp(fullVisibleHeight,closeVisibleHeight,clamp01(cue.framing));lookY=height*cue.centerY;}
     const z = viewHeight / (2*tan) + depth * .5;
     // Both camera and target shift left so the face appears on the right, with
     // minimal horizontal offset on mobile. This does not tilt/change the model.
-    const lookX = cue ? (cue.mode==="portrait"&&!mobile?-viewHeight*aspect*.26:0) : mobile ? 0 : -viewHeight * aspect * .26 * state.p;
+    const lookX = cue?.mode==="path"?viewHeight*aspect*cue.centerX:cue ? (cue.mode==="portrait"&&!mobile?-viewHeight*aspect*.26:0) : mobile ? 0 : -viewHeight * aspect * .26 * state.p;
     camera.position.set(lookX, lookY, z);
     camera.lookAt(lookX, lookY, 0);
     camera.near = Math.max(.001, z - depth - height * 2);
