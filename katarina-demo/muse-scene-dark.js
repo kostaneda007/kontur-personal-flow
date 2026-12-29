@@ -57,7 +57,7 @@ function mountMuse() {
 
   let scene, camera, pivot, key, fill, ambient, rim;
   const museMaterials=new Set();
-  function updateTheme(){const light=document.documentElement.dataset.katarinaTheme==="light";for(const mat of museMaterials){if(light)mat.color.setHex(0x213b63);else mat.color.setRGB(.94,.92,.87)}if(key&&fill&&ambient&&rim){key.color.setHex(light?0xcadfff:0xffd5a5);key.intensity=light?3.15:3.60;fill.color.setHex(light?0x9bb7df:0xa6c8ed);fill.intensity=light?.88:.72;ambient.color.setHex(light?0xc1d4ed:0x8eabcd);ambient.groundColor.setHex(light?0x142641:0x1b1715);rim.color.setHex(light?0xe0eaff:0xc8daf1)}invalidate()}
+  function updateTheme(){const light=document.documentElement.dataset.katarinaTheme==="light";for(const mat of museMaterials){if(light)mat.color.setHex(0x426b9b);else mat.color.setRGB(.94,.92,.87)}if(key&&fill&&ambient&&rim){key.color.setHex(light?0xe1edff:0xffd5a5);key.intensity=light?3.9:3.60;fill.color.setHex(light?0xd4e7ff:0xa6c8ed);fill.intensity=light?1.85:.72;ambient.color.setHex(light?0xe9f3ff:0x8eabcd);ambient.groundColor.setHex(light?0xa2b9d1:0x1b1715);ambient.intensity=light?.92:.42;rim.color.setHex(light?0xe2edff:0xc8daf1);rim.intensity=light?.82:.40;renderer.toneMappingExposure=light?1.18:1.04}invalidate()}
   window.addEventListener("katarina-theme",updateTheme);
   let journeyState=null, heroVisible=true, journeyYaw=null, journeyPitch=null;
   const finePointer=matchMedia("(hover: hover) and (pointer: fine)");
