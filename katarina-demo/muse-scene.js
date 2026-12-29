@@ -165,6 +165,7 @@ function mountMuse() {
     // from the direction the selected service is displayed.
     const side = Math.max(-1, Math.min(1, (state.yaw - state.p * TURN) / HOVER)) * (1 - state.p);
     const left = Math.max(0, -side), right = Math.max(0, side);
+    pivot.scale.setScalar(1 + .08 * (left + right));
     key.intensity = 2.65 + .85 * left - 2.30 * right;
     fill.intensity = .55 - .20 * left + 2.95 * right;
 
@@ -195,7 +196,7 @@ function mountMuse() {
 
   const loader = new GLTFLoader();
   // Relative to this module, not the current browser URL.
-  loader.load(new URL('./assets/muse.glb', import.meta.url).href, gltf => {
+  loader.load(new URL('./assets/muse-smooth.glb', import.meta.url).href, gltf => {
     try {
       const model = gltf.scene;
       model.updateWorldMatrix(true,true);
