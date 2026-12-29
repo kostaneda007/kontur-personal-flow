@@ -1,0 +1,219 @@
+/* Katarina interactive Muse. Three r160.1, self-hosted through the page import map. */
+import * as THREE from 'three';
+import { GLTFLoader } from './vendor/jsm/loaders/GLTFLoader.js';
+
+const clamp01 = n => Math.min(1, Math.max(0, Number(n) || 0));
+const ease = t => t * t * (3 - 2 * t);
+const lerp = (a,b,t) => a+(b-a)*t;
+const TURN = Math.PI * 2;
+const HOVER = Math.PI / 10;
+
+/** Math only; p=1 is exactly one revolution. Reduced-motion mode stays still. */
+export function musePose(progress, direction, reducedMotion = false) {
+  const p = reducedMotion ? 0 : ease(clamp01(progress));
+  const hover = reducedMotion ? 0 : direction === 'left' ? HOVER : direction === 'right' ? -HOVER : 0;
+  return { p, yaw: p * TURN + hover * (1 - 0.75 * p) };
+}
+
+function mountMuse() {
+  const host = document.querySelector('#scene');
+  const target = document.querySelector('#webgl-muse');
+  if (!host || !target) return;
+  const fallback = host.querySelector('.figure') || document.querySelector('.figure');
+  const canvas = target instanceof HTMLCanvasElement ? target : document.createElement('canvas');
+  if (canvas !== target) target.append(canvas);
+  canvas.setAttribute('aria-hidden', 'true');
+  Object.assign(canvas.style, {
+    position:'absolute', inset:'0', width:'100%', height:'100%',
+    display:'block', pointerEvents:'none', opacity:'0',
+    transition:'opacity 220ms ease'
+  });
+
+  // Preserve the exact existing fallback inline visibility state.
+  const priorVisibility = fallback?.style.visibility ?? '';
+  const fallbackVisible = () => {
+    canvas.style.opacity = '0';
+    if (fallback) fallback.style.visibility = priorVisibility;
+    host.removeAttribute('data-muse-rendered');
+  };
+  const rendered = () => {
+    canvas.style.opacity = '1';
+    if (fallback) fallback.style.visibility = 'hidden';
+    host.dataset.museRendered = 'true';
+  };
+
+  const media = window.matchMedia('(prefers-reduced-motion: reduce)');
+  let reduced = media.matches;
+  let progress = 0, direction = '', state = musePose(progress, direction, reduced);
+  let desired = {...state}, renderer, loaded = false, lost = false, failed = false;
+  let visible = true, raf = 0, lastTime = 0, resized = true;
+  let bounds, height = 1, width = 1, depth = 1;
+  let frameWidth = 0, frameHeight = 0, firstFrame = true;
+
+  let scene, camera, pivot;
+  function invalidate() {
+    if (!raf && loaded && !lost && !failed && visible && !document.hidden) {
+      raf = requestAnimationFrame(draw);
+    }
+  }
+  function stop() {
+    if (raf) cancelAnimationFrame(raf);
+    raf = 0;
+    lastTime = 0;
+  }
+  function setPose() {
+    desired = musePose(progress, direction, reduced);
+    if (reduced) state = {...desired};
+    invalidate();
+  }
+  window.addEventListener('katarina-scroll', e => { progress = clamp01(e.detail); setPose(); }, {capture:true});
+  window.addEventListener('katarina-direction', e => { direction = e.detail; setPose(); }, {capture:true});
+  const motionChanged = e => {
+    reduced = e.matches;
+    canvas.style.transition = reduced ? 'none' : 'opacity 220ms ease';
+    setPose();
+  };
+  media.addEventListener?.('change', motionChanged);
+  motionChanged(media);
+
+  function fail(err) {
+    failed = true;
+    stop();
+    fallbackVisible();
+    console.warn('Muse 3D unavailable; showing static composition.', err);
+  }
+
+  try {
+    renderer = new THREE.WebGLRenderer({
+      canvas, alpha:true, antialias:true, powerPreference:'low-power',
+      preserveDrawingBuffer:false
+    });
+    renderer.setClearColor(0, 0);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.13;
+    scene = new THREE.Scene();
+    camera = new THREE.PerspectiveCamera(32, 1, .01, 100);
+    pivot = new THREE.Group();
+    scene.add(pivot);
+    const ambient = new THREE.HemisphereLight(0xfff8ec, 0x9a8f80, 2.25);
+    const key = new THREE.DirectionalLight(0xfff3e4, 3.2);
+    key.position.set(-2.2, 2.8, 3.3);
+    const fill = new THREE.DirectionalLight(0xfaf5ef, 1.15);
+    fill.position.set(1.7, 1.1, 2.2);
+    const rim = new THREE.DirectionalLight(0xffe6c6, 1.35);
+    rim.position.set(1.4, 1.7, -2.7);
+    scene.add(ambient, key, fill, rim);
+  } catch (e) {
+    fail(e); return;
+  }
+
+  canvas.addEventListener('webglcontextlost', e => {
+    e.preventDefault(); lost = true; stop(); fallbackVisible();
+  });
+  canvas.addEventListener('webglcontextrestored', () => {
+    lost = false; firstFrame = true; resized = true; invalidate();
+  });
+
+  function resize() {
+    const rect = canvas.getBoundingClientRect();
+    const w = Math.round(rect.width), h = Math.round(rect.height);
+    if (w < 2 || h < 2) return false;
+    if (resized || w !== frameWidth || h !== frameHeight) {
+      frameWidth = w; frameHeight = h;
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+      renderer.setSize(w,h,false);
+      camera.aspect = w / h;
+      camera.updateProjectionMatrix();
+      resized = false;
+    }
+    return true;
+  }
+
+  const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(() => {
+    resized = true; invalidate();
+  }) : null;
+  ro?.observe(host);
+  // ResizeObserver does not always fire on a density change alone.
+  window.addEventListener('resize', () => { resized = true; invalidate(); });
+  if (typeof IntersectionObserver !== 'undefined') {
+    new IntersectionObserver(entries => {
+      visible = entries[0]?.isIntersecting ?? true;
+      if (visible) { resized = true; invalidate(); } else stop();
+    }, {rootMargin:'32px'}).observe(host);
+  }
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) stop(); else { resized = true; invalidate(); }
+  });
+
+  function draw(t) {
+    raf = 0;
+    if (!loaded || lost || failed || !visible || document.hidden) { lastTime = 0; return; }
+    if (!resize()) { lastTime = 0; return; }
+    const dt = lastTime ? Math.min((t-lastTime)/1000, .05) : 1/60;
+    lastTime = t;
+    const k = firstFrame || reduced ? 1 : 1 - Math.exp(-13 * dt);
+    state.p = lerp(state.p, desired.p, k);
+    state.yaw = lerp(state.yaw, desired.yaw, k);
+    const settled = Math.abs(state.p-desired.p) < .0004 && Math.abs(state.yaw-desired.yaw) < .003;
+    if (settled) state = {...desired};
+    pivot.rotation.y = state.yaw;
+
+    // Model is centred at the origin; face is near top +0.40 * model height.
+    const tan = Math.tan(THREE.MathUtils.degToRad(camera.fov * .5));
+    const aspect = camera.aspect;
+    const mobile = window.innerWidth < 760 || aspect < .85;
+    // A generous margin accommodates the cape throughout full-body hover turns.
+    const fullVisibleHeight = Math.max(height / .86, width / Math.max(aspect * .80, .1));
+    const closeVisibleHeight = Math.max(height * (mobile ? .46 : .37), height * .32 / Math.max(aspect, .1));
+    const viewHeight = lerp(fullVisibleHeight, closeVisibleHeight, state.p);
+    const z = viewHeight / (2*tan) + depth * .5;
+    const lookY = height * (lerp(-.005, mobile ? .35 : .40, state.p));
+    // Both camera and target shift left so the face appears on the right, with
+    // minimal horizontal offset on mobile. This does not tilt/change the model.
+    const lookX = mobile ? 0 : -viewHeight * aspect * .26 * state.p;
+    camera.position.set(lookX, lookY, z);
+    camera.lookAt(lookX, lookY, 0);
+    camera.near = Math.max(.001, z - depth - height * 2);
+    camera.far = z + height * 10;
+    camera.updateProjectionMatrix();
+    try {
+      renderer.render(scene, camera);
+      if (firstFrame) { rendered(); firstFrame = false; }
+    } catch (e) { fail(e); return; }
+    if (!settled) invalidate(); else lastTime = 0;
+  }
+
+  const loader = new GLTFLoader();
+  // Relative to this module, not the current browser URL.
+  loader.load(new URL('./assets/muse.glb', import.meta.url).href, gltf => {
+    try {
+      const model = gltf.scene;
+      model.updateWorldMatrix(true,true);
+      bounds = new THREE.Box3().setFromObject(model);
+      if (bounds.isEmpty()) throw new Error('Empty Muse geometry');
+      const size = bounds.getSize(new THREE.Vector3());
+      height = size.y; width = size.x; depth = size.z;
+      if (!Number.isFinite(height) || height < 1e-5) throw new Error('Invalid Muse bounds');
+      const center = bounds.getCenter(new THREE.Vector3());
+      model.position.sub(center);
+      model.traverse(o => {
+        if (!o.isMesh) return;
+        // The GLB preserves the ivory cloak as a distinct alpha BLEND mesh.
+        for (const mat of Array.isArray(o.material) ? o.material : [o.material]) {
+          if (mat?.transparent) {
+            mat.depthWrite = false;
+            o.renderOrder = 1;
+          }
+        }
+      });
+      pivot.add(model);
+      loaded = true;
+      state = {...desired};
+      invalidate();
+    } catch (e) { fail(e); }
+  }, undefined, fail);
+}
+
+if (typeof document !== 'undefined') mountMuse();
