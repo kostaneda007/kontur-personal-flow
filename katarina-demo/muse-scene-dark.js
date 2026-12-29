@@ -97,19 +97,26 @@ function mountMuse() {
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.18;
+    renderer.toneMappingExposure = 1.04;
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     scene = new THREE.Scene();
     camera = new THREE.PerspectiveCamera(32, 1, .01, 100);
     pivot = new THREE.Group();
     scene.add(pivot);
-    const ambient = new THREE.HemisphereLight(0x9dbddd, 0x292a31, .75);
-    key = new THREE.DirectionalLight(0xffedcf, .45);
-    key.position.set(-3.2, 4.1, 2.8);
-    fill = new THREE.DirectionalLight(0xffedcf, 2.85);
-    fill.position.set(3.2, 4.1, 2.8);
-    const rim = new THREE.DirectionalLight(0xadc9ea, .95);
-    rim.position.set(1.4, 1.7, -2.7);
-    const coolFill = new THREE.DirectionalLight(0xb4d4ff, .32); coolFill.position.set(-1.0, .8, 3.4); scene.add(ambient, key, fill, rim, coolFill);
+    const ambient = new THREE.HemisphereLight(0x8eabcd, 0x1b1715, .42);
+    // Studio sculpture rig: warm key above the selected side; cool bounced fill.
+    key = new THREE.DirectionalLight(0xffd5a5, 3.60);
+    key.position.set(3.9, 3.5, 2.0);
+    key.castShadow = true;
+    key.shadow.mapSize.set(window.innerWidth < 760 ? 512 : 1024, window.innerWidth < 760 ? 512 : 1024);
+    Object.assign(key.shadow.camera, {left:-.95,right:.95,top:.95,bottom:-.95,near:.1,far:12});
+    key.shadow.camera.updateProjectionMatrix(); key.shadow.bias = -.00012; key.shadow.normalBias = .004;
+    fill = new THREE.DirectionalLight(0xa6c8ed, .72);
+    fill.position.set(-3.2, 1.1, 2.0);
+    const rim = new THREE.DirectionalLight(0xc8daf1, .40);
+    rim.position.set(1.4, 2.1, -3);
+    scene.add(ambient, key, fill, rim);
   } catch (e) {
     fail(e); return;
   }
@@ -170,8 +177,9 @@ function mountMuse() {
     const side = Math.max(-1, Math.min(1, state.side));
     const left = Math.max(0, -side), right = Math.max(0, side);
     pivot.scale.setScalar(1 + .08 * (left + right));
-    key.intensity = .45 + 3.05 * left - .15 * right;
-    fill.intensity = 2.85 - 2.55 * left + .65 * right;
+    key.position.set(3.9 - 7.8 * left, 3.5, 2.0);
+    fill.position.set(-3.2 + 6.4 * left, 1.1, 2.0);
+    key.intensity = 3.60; fill.intensity = .72;
 
     // Model is centred at the origin; face is near top +0.40 * model height.
     const tan = Math.tan(THREE.MathUtils.degToRad(camera.fov * .5));
@@ -215,7 +223,9 @@ function mountMuse() {
         if (!o.isMesh) return;
         // The GLB preserves the ivory cloak as a distinct alpha BLEND mesh.
         for (const mat of Array.isArray(o.material) ? o.material : [o.material]) {
-          if (mat?.color) mat.color.setRGB(.96, .95, .92);
+          if (mat?.color) mat.color.setRGB(.94, .92, .87);
+          o.receiveShadow = true;
+          o.castShadow = !mat?.transparent;
           if (mat?.transparent) {
             mat.depthWrite = false;
             o.renderOrder = 1;
