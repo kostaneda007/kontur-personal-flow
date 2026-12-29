@@ -75,9 +75,41 @@ body{font-family:"Century Gothic",KatarinaUI,system-ui,sans-serif}
 .js-reveal .reveal:not(.in-view){opacity:.88;transform:translateY(12px)}
 
 /* Keep doctor cards at one width while the stage opens horizontally. */
-.team-layout{transition:grid-template-columns .95s cubic-bezier(.22,.75,.22,1),gap .95s cubic-bezier(.22,.75,.22,1)}.team-layout #doctors,.team-layout.team-browsing #doctors{grid-auto-columns:clamp(210px,22vw,280px)}.team-layout .muse-frame{transition:opacity .85s ease,border-color .85s ease}.team-layout.team-browsing .muse-frame{opacity:0}@media(max-width:760px){.team-layout #doctors,.team-layout.team-browsing #doctors{grid-auto-columns:77%}.team-layout.team-browsing .muse-frame{min-height:0;height:0}}@media(prefers-reduced-motion:reduce){.team-layout,.muse-frame{transition:none!important}}
+.team-layout{transition:grid-template-columns 1.15s cubic-bezier(.4,0,.2,1),gap 1.15s cubic-bezier(.4,0,.2,1)}.team-layout #doctors,.team-layout.team-browsing #doctors{grid-auto-columns:280px}.team-layout .muse-frame{transition:opacity .95s cubic-bezier(.4,0,.2,1),border-color .95s cubic-bezier(.4,0,.2,1)}.team-layout.team-departing .muse-frame{opacity:0;transition-delay:.35s;pointer-events:none}.team-layout.team-browsing .muse-frame{opacity:0}@media(max-width:760px){.team-layout #doctors,.team-layout.team-browsing #doctors{grid-auto-columns:min(280px,calc(100vw - 40px))}.team-layout.team-browsing .muse-frame{min-height:0;height:0}}@media(prefers-reduced-motion:reduce){.team-layout,.muse-frame{transition:none!important}}
 
-/* One design experiment: outer edge follows the original logo diamond. */
-.actions button.diamond-end{--diamond-edge:24px;position:relative;isolation:isolate;clip-path:polygon(0 0,calc(100% - var(--diamond-edge)) 0,100% 50%,calc(100% - var(--diamond-edge)) 100%,0 100%);background:#7990ad;border:0;border-radius:0;padding-right:24px;color:#f1f3f5}.actions button.diamond-end::before{position:absolute;content:"";inset:1px;z-index:-1;background:#172335;clip-path:polygon(0 0,calc(100% - var(--diamond-edge) + 1px) 0,100% 50%,calc(100% - var(--diamond-edge) + 1px) 100%,0 100%);transition:background .22s ease}.actions button.diamond-end:hover,.actions button.diamond-end:focus-visible,.actions button.diamond-end.active{background:#d7e5f6;color:#122136}.actions button.diamond-end:hover::before,.actions button.diamond-end:focus-visible::before,.actions button.diamond-end.active::before{background:#bdcfe5}.actions button.diamond-end:focus-visible{outline:2px solid #fff;outline-offset:-3px}.actions button.diamond-end span{margin-right:1px}@media(max-width:760px){.actions button.diamond-end{--diamond-edge:18px;padding-right:19px}}
+/* Diamond motif: the visual edge is clipped, not the actual hit target. */
+.actions button,.actions button.diamond-end,.journey .cta,.service-cta,.service-tabs button{
+  --diamond-edge:24px;--diamond-stroke:#7990ad;--diamond-fill:#172335;--diamond-text:#f1f3f5;
+  position:relative;isolation:isolate;clip-path:none;background:transparent!important;border:0;border-radius:0;
+  padding-right:calc(var(--diamond-edge) + 10px);color:var(--diamond-text);min-height:44px;
+}
+.actions button::before,.actions button.diamond-end::before,.journey .cta::before,.service-cta::before,.service-tabs button::before,
+.actions button::after,.actions button.diamond-end::after,.journey .cta::after,.service-cta::after,.service-tabs button::after{
+  position:absolute;content:"";pointer-events:none;clip-path:polygon(0 0,calc(100% - var(--diamond-edge)) 0,100% 50%,calc(100% - var(--diamond-edge)) 100%,0 100%);
+  transition:background .22s ease;
+}
+.actions button::before,.actions button.diamond-end::before,.journey .cta::before,.service-cta::before,.service-tabs button::before{inset:0;z-index:-2;background:var(--diamond-stroke)}
+.actions button::after,.actions button.diamond-end::after,.journey .cta::after,.service-cta::after,.service-tabs button::after{inset:1px;z-index:-1;background:var(--diamond-fill);clip-path:polygon(0 0,calc(100% - var(--diamond-edge) + 1px) 0,100% 50%,calc(100% - var(--diamond-edge) + 1px) 100%,0 100%)}
+.actions button:hover,.actions button:focus-visible,.actions button.active,.actions button.diamond-end:hover,.actions button.diamond-end:focus-visible,.actions button.diamond-end.active,
+.journey .cta:hover,.journey .cta:focus-visible,.service-cta:hover,.service-cta:focus-visible,.service-tabs button:hover,.service-tabs button:focus-visible,.service-tabs button[aria-pressed=true]{
+  --diamond-stroke:#d7e5f6;--diamond-fill:#bdcfe5;--diamond-text:#122136;color:var(--diamond-text);
+}
+.actions button:focus-visible,.actions button.diamond-end:focus-visible,.journey .cta:focus-visible,.service-cta:focus-visible,.service-tabs button:focus-visible{outline:2px solid #d7e5f6;outline-offset:3px}
+.actions button span,.actions button.diamond-end span{margin-right:1px}
+.journey .cta,.service-cta,.service-tabs button{--diamond-edge:15px;padding-right:25px}
+.service-cta{--diamond-fill:#344c66}
+.service-tabs button{--diamond-edge:12px;padding-right:23px}
+.rail-actions button{
+  --diamond-stroke:#7990ad;--diamond-fill:#102033;position:relative;isolation:isolate;
+  display:grid;place-items:center;min-width:45px;min-height:45px;width:45px;height:45px;padding:0;
+  background:transparent!important;border:0;border-radius:0;color:#d8e3f0;
+}
+.rail-actions button::before,.rail-actions button::after{content:"";position:absolute;pointer-events:none;clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%);transition:background .22s ease}
+.rail-actions button::before{inset:0;z-index:-2;background:var(--diamond-stroke)}
+.rail-actions button::after{inset:1.5px;z-index:-1;background:var(--diamond-fill)}
+.rail-actions button:hover,.rail-actions button:focus-visible{--diamond-stroke:#d7e5f6;--diamond-fill:#bdcfe5;color:#122136}
+.rail-actions button:focus-visible{outline:2px solid #d7e5f6;outline-offset:3px}
+@media(max-width:760px){.actions button,.actions button.diamond-end{--diamond-edge:18px;padding-right:28px}.journey .cta,.service-cta{--diamond-edge:13px;padding-right:23px}}
+@media(prefers-reduced-motion:reduce){.actions button::before,.actions button::after,.journey .cta::before,.journey .cta::after,.service-cta::before,.service-cta::after,.service-tabs button::before,.service-tabs button::after,.rail-actions button::before,.rail-actions button::after{transition:none!important}}
 
 .footer-content{grid-template-columns:1fr .85fr 1.05fr minmax(180px,1fr)}.footer-content>div{min-width:0}.footer-content>div p{overflow-wrap:break-word}@media(max-width:760px){.footer-content{grid-template-columns:1fr minmax(0,1fr);align-items:start;gap:18px}.footer-muse{height:250px;align-self:center}}

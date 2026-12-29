@@ -16,12 +16,29 @@ function at(el){return scrollY+el.getBoundingClientRect().top}
 function fraction(y,a,b){return clamp((y-a)/Math.max(1,b-a))}
 function update(){scheduled=false;const H=innerHeight,W=innerWidth,Y=scrollY,service=at(sections.services),team=at(frames.team),equipment=at(sections.equipment),about=at(frames.about),reviews=at(sections.reviews),cert=at(frames.cert),journal=at(sections.journal),foot=at(frames.footer);
 const heroEnd=service-H,serviceEnd=service+H*.2,teamIn=team-H*.93,teamSettle=team-H*.30,equipIn=Math.max(teamSettle+1,equipment-H*.72),equipSettle=equipment+H*.02,aboutIn=at(sections.about)-H*.75,aboutSettle=about-H*.25,reviewIn=reviews-H*.75,reviewSettle=reviews+H*.08,certIn=at(sections.certificates)-H*.75,certSettle=cert-H*.25,journalIn=journal-H*.72,journalSettle=journal+H*.02,footIn=at(sections.footer)-H*.75,footSettle=Math.max(footIn+1,Math.min(foot-H*.15,document.documentElement.scrollHeight-H));
-if(teamBrowsing&&(Y>aboutIn||sections.team.getBoundingClientRect().top>H*1.5)){frames.team.closest('.team-layout')?.classList.remove('team-browsing');teamDismissAt=null;teamBrowsing=false}
+if(teamDismissAt!==null&&(Y>aboutIn||sections.team.getBoundingClientRect().top>H*1.5)){frames.team.closest('.team-layout')?.classList.remove('team-browsing','team-departing');teamDismissAt=null;teamBrowsing=false}
 if(Y<heroEnd){emit({active:false});return}
 const portrait=full({yaw:Math.PI*2-Math.PI*62/180,framing:1,centerY:.40,centerX:W<760?0:-.26});
 const offLeft=full({x:-W*.16,y:0,yaw:Math.PI*2-2.25,framing:0,centerY:0,centerX:0,alpha:.30,blur:22});
-const baseTeam=sceneFrame('team',{yaw:Math.PI*2-.1,framing:.48,centerY:.24});
-const teamAway=full({x:-W*.12,y:0,yaw:baseTeam.yaw-1.1,framing:0,centerY:0,alpha:.30,blur:20});let teamView=baseTeam;if(teamDismissAt!==null){const t=fraction(performance.now(),teamDismissAt,teamDismissAt+1100);teamView=blend(baseTeam,teamAway,t);if(t<1)request();else if(!teamBrowsing){teamBrowsing=true;frames.team.closest('.team-layout')?.classList.add('team-browsing')}}
+// C / specialists: head-to-waist editorial portrait, with a little headroom.
+const baseTeam=sceneFrame('team',{yaw:Math.PI*2-.1,framing:.94,centerY:.335});
+const teamAway=full({x:0,y:0,yaw:baseTeam.yaw-1.1,framing:0,centerY:0,alpha:.30,blur:20});
+let teamView=baseTeam;
+if(teamDismissAt!==null&&!teamBrowsing){
+  const t=reduce.matches?1:fraction(performance.now(),teamDismissAt,teamDismissAt+1650);
+  // First ease out of the card without altering its aspect ratio; then blend
+  // the softly blurred figure into the next continuous full-stage composition.
+  // Never hide the Muse: the final state is the blurred centre.
+  const exit=state({...baseTeam,x:baseTeam.x-baseTeam.w*.72,y:baseTeam.y-H*.065,yaw:baseTeam.yaw-.83,framing:.66,centerY:.27,alpha:.36,blur:15});
+  teamView=t<.58?blend(baseTeam,exit,t/.58):blend(exit,teamAway,(t-.58)/.42);
+  if(t<1)request();
+  else {
+    teamBrowsing=true;
+    const layout=frames.team.closest('.team-layout');
+    layout?.classList.add('team-browsing');
+    layout?.classList.remove('team-departing');
+  }
+}
 if(teamBrowsing)teamView=teamAway;
 const equipmentView=full({x:0,y:0,yaw:Math.PI*2-1.4,framing:0,centerY:0,alpha:.48,blur:18});
 const aboutView=sceneFrame('about',{yaw:Math.PI*2+aboutSide*Math.PI/5,framing:0,centerY:0,alpha:1});
@@ -49,7 +66,7 @@ show(footerView);
 function request(){if(!scheduled){scheduled=true;requestAnimationFrame(update)}}
 document.querySelectorAll('#about .branch-card').forEach((el,i)=>{const change=()=>{aboutSide=i===0?-1:1;request()};const reset=()=>{aboutSide=0;request()};el.addEventListener('pointerenter',change);el.addEventListener('pointerleave',reset);el.addEventListener('focusin',change);el.addEventListener('focusout',reset)});
 addEventListener('scroll',request,{passive:true});addEventListener('resize',request);reduce.addEventListener?.('change',request);
-function dismissTeam(){if(teamDismissAt===null){teamDismissAt=performance.now();request()}}
+function dismissTeam(){if(teamDismissAt===null){teamDismissAt=performance.now();frames.team.closest('.team-layout')?.classList.add('team-departing');request()}}
 const doctorRail=document.getElementById('doctors');doctorRail?.addEventListener('scroll',()=>{if(Math.abs(doctorRail.scrollLeft)>3)dismissTeam()},{passive:true});
 for(const b of document.querySelectorAll('[data-rail]'))b.addEventListener('click',()=>{if(b.dataset.rail==='doctors')dismissTeam();const r=document.getElementById(b.dataset.rail);r?.scrollBy({left:r.clientWidth*.85*Number(b.dataset.dir),behavior:reduce.matches?'auto':'smooth'});});
 if(!reduce.matches&&'IntersectionObserver'in window){document.documentElement.classList.add('js-reveal');const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.add('in-view');io.unobserve(e.target)}}),{threshold:.12});document.querySelectorAll('.reveal').forEach(e=>io.observe(e));}

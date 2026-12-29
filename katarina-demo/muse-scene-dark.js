@@ -57,12 +57,33 @@ function mountMuse() {
 
   let scene, camera, pivot, key, fill;
   let journeyState=null, heroVisible=true, journeyYaw=null, journeyPitch=null;
+  // A low-energy, temporary idle breath only in the clearly visible compositions.
+  const IDLE_DELAY=320, IDLE_DURATION=18000, IDLE_INTERVAL=1000/12;
+  let idleTimer=0, activityAt=performance.now(), idleRoll=0;
+  function clearIdle(){if(idleTimer){clearTimeout(idleTimer);idleTimer=0;}}
+  function noteActivity(){activityAt=performance.now();clearIdle();invalidate();}
+  function canSway(){
+    if(reduced||!loaded||lost||failed||!visible||document.hidden)return false;
+    const j=journeyState?.active?journeyState:null;
+    if(j&&((j.alpha??0)<.85||(j.blur??0)>1))return false;
+    const r=target.getBoundingClientRect();
+    const w=Math.min(r.right,innerWidth)-Math.max(r.left,0),h=Math.min(r.bottom,innerHeight)-Math.max(r.top,0);
+    return w>Math.max(20,r.width*.35)&&h>Math.max(20,r.height*.35);
+  }
+  function scheduleIdle(t){
+    if(idleTimer||!canSway())return;
+    const elapsed=t-activityAt;
+    if(elapsed>=IDLE_DURATION&&Math.abs(idleRoll)<.0002)return;
+    const wait=elapsed<IDLE_DELAY?Math.max(1,IDLE_DELAY-elapsed):IDLE_INTERVAL;
+    idleTimer=setTimeout(()=>{idleTimer=0;invalidate()},wait);
+  }
   function invalidate() {
     if (!raf && loaded && !lost && !failed && visible && !document.hidden) {
       raf = requestAnimationFrame(draw);
     }
   }
   function stop() {
+    clearIdle();
     if (raf) cancelAnimationFrame(raf);
     raf = 0;
     lastTime = 0;
@@ -72,8 +93,13 @@ function mountMuse() {
     if (reduced) state = {...desired};
     invalidate();
   }
-  window.addEventListener('katarina-scroll', e => { progress = clamp01(e.detail); setPose(); }, {capture:true});
-  window.addEventListener('katarina-direction', e => { direction = e.detail; setPose(); }, {capture:true});
+  window.addEventListener('katarina-scroll', e => { progress = clamp01(e.detail); noteActivity(); setPose(); }, {capture:true});
+  window.addEventListener('katarina-direction', e => { direction = e.detail; noteActivity(); setPose(); }, {capture:true});
+  // Scroll events outside the hero, pointer actions and keyboard navigation
+  // wake the short idle sequence. No timer polling in hidden/offscreen views.
+  window.addEventListener('scroll',noteActivity,{passive:true,capture:true});
+  window.addEventListener('pointerdown',noteActivity,{passive:true,capture:true});
+  window.addEventListener('keydown',noteActivity,{capture:true});
   function applyJourney(j) {
     if(!j?.active){
       journeyState=null;journeyYaw=null;journeyPitch=null;
@@ -93,6 +119,8 @@ function mountMuse() {
   if(window.katarinaJourneyState)applyJourney(window.katarinaJourneyState);
   const motionChanged = e => {
     reduced = e.matches;
+    clearIdle();
+    if(reduced){idleRoll=0;}else{activityAt=performance.now();}
     canvas.style.transition = reduced ? 'none' : 'opacity 220ms ease';
     setPose();
   };
@@ -176,7 +204,7 @@ function mountMuse() {
     }, {rootMargin:'32px'}).observe(host);
   }
   document.addEventListener('visibilitychange', () => {
-    if (document.hidden) stop(); else { resized = true; invalidate(); }
+    if (document.hidden) stop(); else { resized = true; noteActivity(); }
   });
 
   function draw(t) {
@@ -194,6 +222,19 @@ function mountMuse() {
     const cue=journeyState?.active?journeyState:null;
     if(cue){const delta=Math.atan2(Math.sin(cue.yaw-journeyYaw),Math.cos(cue.yaw-journeyYaw));journeyYaw=(journeyYaw??state.yaw)+delta*k;journeyPitch=lerp(journeyPitch??0,cue.pitch,k);settled=settled&&Math.abs(delta)<.003&&Math.abs(journeyPitch-cue.pitch)<.003;}
     pivot.rotation.y = cue?journeyYaw:state.yaw;
+    // Gentle lateral lean, ±1.15° over six seconds, with a quiet fade-in/out.
+    // The regular scroll render always wins; idle rendering is limited to 12fps.
+    const elapsed=t-activityAt;
+    const idleAge=Math.max(0,elapsed-IDLE_DELAY);
+    const swayActive=settled&&canSway()&&elapsed>=IDLE_DELAY&&elapsed<IDLE_DURATION;
+    const envelope=swayActive?ease(clamp01(idleAge/900))*ease(clamp01((IDLE_DURATION-elapsed)/1400)):0;
+    const desiredRoll=Math.PI*1.15/180*Math.sin(idleAge*Math.PI*2/6000)*envelope;
+    idleRoll=reduced?0:(swayActive?desiredRoll:lerp(idleRoll,0,k));
+    if(Math.abs(idleRoll)<.0002&&!swayActive)idleRoll=0;
+    pivot.rotation.z=idleRoll;
+    // A non-idle render may ease the previous lean back to neutral, but never
+    // prolong a blurred or hidden idle animation.
+    if(!swayActive&&Math.abs(idleRoll)>.0002&&canSway())settled=false;
     // Feet gently approach the viewer at the start; fade the pitch out into the portrait.
     pivot.rotation.x = cue?journeyPitch:(Math.PI / 180) * (-20 + 12 * Math.min(1, Math.abs(state.side))) * (1 - state.p);
     // The light follows the same eased hover state as the actual model,
@@ -227,7 +268,7 @@ function mountMuse() {
       renderer.render(scene, camera);
       if (firstFrame) { rendered(); firstFrame = false; }
     } catch (e) { fail(e); return; }
-    if (!settled) invalidate(); else lastTime = 0;
+    if (!settled) invalidate(); else { lastTime = 0; scheduleIdle(t); }
   }
 
   const loader = new GLTFLoader();
