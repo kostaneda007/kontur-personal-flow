@@ -12,7 +12,10 @@ const HOVER = Math.PI * 40 / 180;
 export function musePose(progress, direction, reducedMotion = false) {
   const p = reducedMotion ? 0 : ease(clamp01(progress));
   const hover = reducedMotion ? 0 : direction === 'left' ? -HOVER : direction === 'right' ? HOVER : 0;
-  return { p, yaw: p * TURN + hover * (1 - 0.75 * p) };
+  const turnProgress = clamp01(p / .84);
+  const lookAtText = ease(clamp01((p - .84) / .16));
+  const yaw = turnProgress * TURN - (Math.PI * 38 / 180) * lookAtText + hover * (1 - .75 * p);
+  return { p, yaw, side: (hover / HOVER) * (1 - p) };
 }
 
 function mountMuse() {
@@ -158,12 +161,13 @@ function mountMuse() {
     const k = firstFrame || reduced ? 1 : 1 - Math.exp(-13 * dt);
     state.p = lerp(state.p, desired.p, k);
     state.yaw = lerp(state.yaw, desired.yaw, k);
-    const settled = Math.abs(state.p-desired.p) < .0004 && Math.abs(state.yaw-desired.yaw) < .003;
+    state.side = lerp(state.side, desired.side, k);
+    const settled = Math.abs(state.p-desired.p) < .0004 && Math.abs(state.yaw-desired.yaw) < .003 && Math.abs(state.side-desired.side)<.003;
     if (settled) state = {...desired};
     pivot.rotation.y = state.yaw;
     // The light follows the same eased hover state as the actual model,
     // from the direction the selected service is displayed.
-    const side = Math.max(-1, Math.min(1, (state.yaw - state.p * TURN) / HOVER)) * (1 - state.p);
+    const side = Math.max(-1, Math.min(1, state.side));
     const left = Math.max(0, -side), right = Math.max(0, side);
     pivot.scale.setScalar(1 + .08 * (left + right));
     key.intensity = .45 + 3.05 * left - .15 * right;
