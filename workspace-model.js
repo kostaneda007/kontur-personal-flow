@@ -6,3 +6,5 @@ export function validProject(d){return d&&d.schemaVersion===1&&typeof d.name==='
 export function newProject(name,filename){return {schemaVersion:1,name:cleanName(name),client:'',updatedAt:new Date().toISOString(),status:'Получено исходное ТЗ',next:'Изучить бриф и подготовить анализ',budget:'Не определён',duration:'Не определён',stages:stages.map((title,i)=>({id:i+1,title,state:i===0?'working':'planned',summary:i===0?'Исходное ТЗ сохранено в локальной папке. Ожидается анализ.':'',note:'',files:i===0?[{title:'Исходное ТЗ',path:'01 Бриф/'+cleanName(filename)}]:[]}))};}
 export function validBrief(f){return !!f&&f.size>0&&f.size<=100*1024*1024&&/\.(docx?|pdf|txt|md|html|xlsx)$/i.test(f.name)}
 export function pct(d){return Math.round(d.stages.filter(s=>s.state==='accepted').length/d.stages.length*100)}
+
+export const stageFolders=['01 Бриф','02 Анализ','03 Смета','04 ТЗ','05 Исследование','06 Дизайн','07 Стек','08 План','09 Подготовка','10 Разработка','11 Тестирование','12 Приёмка','13 Публикация','14 Поддержка'];
