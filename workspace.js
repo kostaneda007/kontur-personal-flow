@@ -1,6 +1,9 @@
 import {stages,states,cleanName,pathParts,validProject,newProject,validBrief,pct,stageFolders} from './workspace-model.js';
 const $=id=>document.getElementById(id); const el=(tag,text,cls)=>{let e=document.createElement(tag);if(text!==undefined)e.textContent=text;if(cls)e.className=cls;return e};let root=null,projects=[],selected=null,stageId=null,busy=false,fingerprint='',lastDecision='';
 const msg=t=>$('notice').textContent=t;
+const THEME_KEY='kontur-ui-theme';function setTheme(theme){document.documentElement.dataset.theme=theme;const b=$('theme');if(b){b.textContent=theme==='light'?'Тёмная тема':'Светлая тема';b.setAttribute('aria-pressed',String(theme==='light'))}}
+let initialTheme='dark';try{initialTheme=localStorage.getItem(THEME_KEY)==='light'?'light':'dark'}catch{}setTheme(initialTheme);$('theme')?.addEventListener('click',()=>{let t=document.documentElement.dataset.theme==='light'?'dark':'light';setTheme(t);try{localStorage.setItem(THEME_KEY,t)}catch{}});window.addEventListener('storage',e=>{if(e.key===THEME_KEY)setTheme(e.newValue==='light'?'light':'dark')});
+
 function db(){return new Promise((ok,no)=>{const r=indexedDB.open('kontur-workspace-v1',1);r.onupgradeneeded=()=>r.result.createObjectStore('handles');r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)})}
 async function saved(value,remove=false){let d=await db();return new Promise((ok,no)=>{let tr=d.transaction('handles',value||remove?'readwrite':'readonly'),s=tr.objectStore('handles'),r=remove?s.delete('root'):value?s.put(value,'root'):s.get('root');tr.oncomplete=()=>{d.close();ok(r.result)};tr.onerror=()=>{d.close();no(tr.error)}})}
 async function readJson(dir,name,limit=2*1024*1024){const f=await (await dir.getFileHandle(name)).getFile();if(f.size>limit)throw Error('Файл данных слишком большой');return JSON.parse(await f.text())}
