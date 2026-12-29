@@ -208,7 +208,7 @@ function mountMuse() {
 
   const loader = new GLTFLoader();
   // Relative to this module, not the current browser URL.
-  loader.load(new URL('./assets/muse-anchor.glb', import.meta.url).href, gltf => {
+  loader.load(new URL('./assets/muse-new.glb', import.meta.url).href, gltf => {
     try {
       const model = gltf.scene;
       model.updateWorldMatrix(true,true);
