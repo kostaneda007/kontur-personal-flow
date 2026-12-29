@@ -18,7 +18,7 @@ function update(){scheduled=false;const H=innerHeight,W=innerWidth,Y=scrollY,ser
 const heroEnd=service-H,serviceEnd=service+H*.2,teamIn=team-H*.93,teamSettle=team-H*.30,equipIn=Math.max(teamSettle+1,equipment-H*.72),equipSettle=equipment+H*.02,aboutIn=at(sections.about)-H*.75,aboutSettle=about-H*.25,reviewIn=reviews-H*.75,reviewSettle=reviews+H*.08,certIn=at(sections.certificates)-H*.75,certSettle=cert-H*.25,journalIn=journal-H*.72,journalSettle=journal+H*.02,footIn=at(sections.footer)-H*.75,footSettle=Math.max(footIn+1,Math.min(foot-H*.15,document.documentElement.scrollHeight-H));
 if(teamBrowsing&&(Y>aboutIn||sections.team.getBoundingClientRect().top>H*1.5)){frames.team.closest('.team-layout')?.classList.remove('team-browsing');teamDismissAt=null;teamBrowsing=false}
 if(Y<heroEnd){emit({active:false});return}
-const portrait=full({yaw:Math.PI*2-Math.PI*38/180,framing:1,centerY:.40,centerX:W<760?0:-.26});
+const portrait=full({yaw:Math.PI*2-Math.PI*62/180,framing:1,centerY:.40,centerX:W<760?0:-.26});
 const offLeft=full({x:-W*.16,y:0,yaw:Math.PI*2-2.25,framing:0,centerY:0,centerX:0,alpha:.30,blur:22});
 const baseTeam=sceneFrame('team',{yaw:Math.PI*2-.1,framing:.48,centerY:.24});
 const teamAway=full({x:-W*.12,y:0,yaw:baseTeam.yaw-1.1,framing:0,centerY:0,alpha:.30,blur:20});let teamView=baseTeam;if(teamDismissAt!==null){const t=fraction(performance.now(),teamDismissAt,teamDismissAt+1100);teamView=blend(baseTeam,teamAway,t);if(t<1)request();else if(!teamBrowsing){teamBrowsing=true;frames.team.closest('.team-layout')?.classList.add('team-browsing')}}

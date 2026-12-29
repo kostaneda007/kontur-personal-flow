@@ -14,7 +14,7 @@ export function musePose(progress, direction, reducedMotion = false) {
   const hover = reducedMotion ? 0 : direction === 'left' ? -HOVER : direction === 'right' ? HOVER : 0;
   const turnProgress = clamp01(p / .84);
   const lookAtText = ease(clamp01((p - .84) / .16));
-  const yaw = turnProgress * TURN - (Math.PI * 38 / 180) * lookAtText + hover * (1 - .75 * p);
+  const yaw = turnProgress * TURN - (Math.PI * 62 / 180) * lookAtText + hover * (1 - .75 * p);
   return { p, yaw, side: (hover / HOVER) * (1 - p) };
 }
 
