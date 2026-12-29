@@ -56,6 +56,7 @@ function mountMuse() {
   let frameWidth = 0, frameHeight = 0, firstFrame = true;
 
   let scene, camera, pivot, key, fill;
+  let journeyState=null, heroVisible=true;
   function invalidate() {
     if (!raf && loaded && !lost && !failed && visible && !document.hidden) {
       raf = requestAnimationFrame(draw);
@@ -73,6 +74,23 @@ function mountMuse() {
   }
   window.addEventListener('katarina-scroll', e => { progress = clamp01(e.detail); setPose(); }, {capture:true});
   window.addEventListener('katarina-direction', e => { direction = e.detail; setPose(); }, {capture:true});
+  function applyJourney(j) {
+    if(!j?.active){
+      journeyState=null;
+      if(target.parentElement!==host)host.insertBefore(target,fallback);
+      target.classList.remove('journey-canvas');
+      for(const k of ['left','top','width','height','opacity','filter','visibility','transform'])target.style.removeProperty(k);
+      visible=heroVisible;resized=true;invalidate();return;
+    }
+    journeyState=j;
+    if(target.parentElement!==document.body)document.body.append(target);
+    target.classList.add('journey-canvas');
+    Object.assign(target.style,{left:j.x+'px',top:(j.y+(j.shiftY||0))+'px',width:j.w+'px',height:j.h+'px',opacity:String(j.alpha||0),filter:'blur('+Math.min(24,j.blur||0)+'px)',visibility:j.alpha>0.015?'visible':'hidden'});
+    visible=j.mode!=='off'&&j.alpha>0.015;
+    if(visible){resized=true;invalidate()}else stop();
+  }
+  window.addEventListener('katarina-journey',e=>applyJourney(e.detail),{capture:true});
+  if(window.katarinaJourneyState)applyJourney(window.katarinaJourneyState);
   const motionChanged = e => {
     reduced = e.matches;
     canvas.style.transition = reduced ? 'none' : 'opacity 220ms ease';
@@ -151,7 +169,9 @@ function mountMuse() {
   window.addEventListener('resize', () => { resized = true; invalidate(); });
   if (typeof IntersectionObserver !== 'undefined') {
     new IntersectionObserver(entries => {
-      visible = entries[0]?.isIntersecting ?? true;
+      heroVisible = entries[0]?.isIntersecting ?? true;
+      if(journeyState?.active)return;
+      visible=heroVisible;
       if (visible) { resized = true; invalidate(); } else stop();
     }, {rootMargin:'32px'}).observe(host);
   }
@@ -171,14 +191,15 @@ function mountMuse() {
     state.side = lerp(state.side, desired.side, k);
     const settled = Math.abs(state.p-desired.p) < .0004 && Math.abs(state.yaw-desired.yaw) < .003 && Math.abs(state.side-desired.side)<.003;
     if (settled) state = {...desired};
-    pivot.rotation.y = state.yaw;
+    const cue=journeyState?.active?journeyState:null;
+    pivot.rotation.y = cue?cue.yaw:state.yaw;
     // Feet gently approach the viewer at the start; fade the pitch out into the portrait.
-    pivot.rotation.x = -(Math.PI * 10 / 180) * (1 - state.p);
+    pivot.rotation.x = cue?cue.pitch:-(Math.PI * 20 / 180) * (1 - state.p);
     // The light follows the same eased hover state as the actual model,
     // from the direction the selected service is displayed.
     const side = Math.max(-1, Math.min(1, state.side));
     const left = Math.max(0, -side), right = Math.max(0, side);
-    pivot.scale.setScalar(1 + .08 * (left + right));
+    pivot.scale.setScalar(cue?1:1 + .08 * (left + right));
     // Keep the studio lighting fixed while the Muse rotates and scales.
 
     // Model is centred at the origin; face is near top +0.40 * model height.
@@ -186,14 +207,15 @@ function mountMuse() {
     const aspect = camera.aspect;
     const mobile = window.innerWidth < 760 || aspect < .85;
     // A generous margin accommodates the cape throughout full-body hover turns.
-    const fullVisibleHeight = Math.max(height / .86, width / Math.max(aspect * .80, .1));
+    const fullVisibleHeight = Math.max(height / (mobile&&!cue?.mode ? .67 : .86), width / Math.max(aspect * .80, .1));
     const closeVisibleHeight = Math.max(height * (mobile ? .46 : .37), height * .32 / Math.max(aspect, .1));
-    const viewHeight = lerp(fullVisibleHeight, closeVisibleHeight, state.p);
+    let viewHeight = lerp(fullVisibleHeight, closeVisibleHeight, state.p);
+    let lookY = height * (lerp(mobile?-.14:-.005, mobile ? .35 : .40, state.p));
+    if(cue?.mode==="waist"){viewHeight=Math.max(height*.65,width/Math.max(aspect*.85,.2));lookY=height*.24;}else if(cue?.mode==="full"){viewHeight=fullVisibleHeight;lookY=0;}else if(cue?.mode==="portrait"){viewHeight=closeVisibleHeight;lookY=height*.39;}
     const z = viewHeight / (2*tan) + depth * .5;
-    const lookY = height * (lerp(-.005, mobile ? .35 : .40, state.p));
     // Both camera and target shift left so the face appears on the right, with
     // minimal horizontal offset on mobile. This does not tilt/change the model.
-    const lookX = mobile ? 0 : -viewHeight * aspect * .26 * state.p;
+    const lookX = cue ? (cue.mode==="portrait"&&!mobile?-viewHeight*aspect*.26:0) : mobile ? 0 : -viewHeight * aspect * .26 * state.p;
     camera.position.set(lookX, lookY, z);
     camera.lookAt(lookX, lookY, 0);
     camera.near = Math.max(.001, z - depth - height * 2);
@@ -208,7 +230,7 @@ function mountMuse() {
 
   const loader = new GLTFLoader();
   // Relative to this module, not the current browser URL.
-  loader.load(new URL('./assets/muse-new.glb', import.meta.url).href, gltf => {
+  loader.load(new URL('./assets/muse-face.glb', import.meta.url).href, gltf => {
     try {
       const model = gltf.scene;
       model.updateWorldMatrix(true,true);
