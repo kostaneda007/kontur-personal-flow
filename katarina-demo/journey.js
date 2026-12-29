@@ -65,11 +65,14 @@ show(footerView);
 }
 function request(){if(!scheduled){scheduled=true;requestAnimationFrame(update)}}
 document.querySelectorAll('#about .branch-card').forEach((el,i)=>{const change=()=>{aboutSide=i===0?-1:1;request()};const reset=()=>{aboutSide=0;request()};el.addEventListener('pointerenter',change);el.addEventListener('pointerleave',reset);el.addEventListener('focusin',change);el.addEventListener('focusout',reset)});
-addEventListener('scroll',request,{passive:true});addEventListener('resize',request);reduce.addEventListener?.('change',request);
-function dismissTeam(){if(teamDismissAt===null){teamDismissAt=performance.now();frames.team.closest('.team-layout')?.classList.add('team-departing');request()}}
+addEventListener('scroll',request,{passive:true});addEventListener('resize',()=>{if(innerWidth<=760&&teamDismissAt!==null){frames.team.closest('.team-layout')?.classList.remove('team-browsing','team-departing');teamDismissAt=null;teamBrowsing=false}request()});reduce.addEventListener?.('change',request);
+function dismissTeam(){if(matchMedia('(max-width:760px)').matches)return;if(teamDismissAt===null){teamDismissAt=performance.now();frames.team.closest('.team-layout')?.classList.add('team-departing');request()}}
 const doctorRail=document.getElementById('doctors');doctorRail?.addEventListener('scroll',()=>{if(Math.abs(doctorRail.scrollLeft)>3)dismissTeam()},{passive:true});
 for(const b of document.querySelectorAll('[data-rail]'))b.addEventListener('click',()=>{if(b.dataset.rail==='doctors')dismissTeam();const r=document.getElementById(b.dataset.rail);r?.scrollBy({left:r.clientWidth*.85*Number(b.dataset.dir),behavior:reduce.matches?'auto':'smooth'});});
 if(!reduce.matches&&'IntersectionObserver'in window){document.documentElement.classList.add('js-reveal');const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.add('in-view');io.unobserve(e.target)}}),{threshold:.12});document.querySelectorAll('.reveal').forEach(e=>io.observe(e));}
-document.querySelectorAll('.site-menu a').forEach(a=>a.addEventListener('click',()=>{document.querySelectorAll('.site-menu a').forEach(b=>b.removeAttribute('aria-current'));a.setAttribute('aria-current','location')}));
+const mobileMenu=document.getElementById('mobile-menu-toggle'),siteMenu=document.getElementById('katarina-site-menu');
+function setMenu(open){mobileMenu?.setAttribute('aria-expanded',String(open));mobileMenu?.setAttribute('aria-label',open?'Закрыть меню':'Открыть меню');siteMenu?.classList.toggle('is-open',open)}
+mobileMenu?.addEventListener('click',()=>setMenu(mobileMenu.getAttribute('aria-expanded')!=='true'));document.addEventListener('keydown',e=>{if(e.key==='Escape'&&mobileMenu?.getAttribute('aria-expanded')==='true'){setMenu(false);mobileMenu.focus()}});window.addEventListener('resize',()=>{if(innerWidth>760)setMenu(false)});
+document.querySelectorAll('.site-menu a').forEach(a=>a.addEventListener('click',()=>{document.querySelectorAll('.site-menu a').forEach(b=>b.removeAttribute('aria-current'));a.setAttribute('aria-current','location');setMenu(false)}));
 update();
 })();

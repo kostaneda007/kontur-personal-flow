@@ -119,7 +119,10 @@ function mountMuse() {
       visible=heroVisible;resized=true;invalidate();return;
     }
     if(!journeyState){journeyYaw=state.yaw;journeyPitch=-(Math.PI*20/180)*(1-state.p)}journeyState=j;
-    if(target.parentElement!==document.body)document.body.append(target);
+    // Keep the 3D canvas inside the hero stacking context until the hero
+    // actually leaves the viewport, beneath the interactive second-screen UI.
+    const heroOnScreen=host.getBoundingClientRect().bottom>4;
+    if(heroOnScreen){if(target.parentElement!==host)host.insertBefore(target,fallback)}else if(target.parentElement!==document.body)document.body.append(target);
     target.classList.add('journey-canvas');
     Object.assign(target.style,{left:j.x+'px',top:(j.y+(j.shiftY||0))+'px',width:j.w+'px',height:j.h+'px',opacity:String(j.alpha||0),filter:'blur('+Math.min(24,j.blur||0)+'px)',visibility:j.alpha>0.015?'visible':'hidden'});
     visible=j.mode!=='off'&&j.alpha>0.015;
