@@ -172,6 +172,8 @@ function mountMuse() {
     const settled = Math.abs(state.p-desired.p) < .0004 && Math.abs(state.yaw-desired.yaw) < .003 && Math.abs(state.side-desired.side)<.003;
     if (settled) state = {...desired};
     pivot.rotation.y = state.yaw;
+    // Feet gently approach the viewer at the start; fade the pitch out into the portrait.
+    pivot.rotation.x = -(Math.PI * 10 / 180) * (1 - state.p);
     // The light follows the same eased hover state as the actual model,
     // from the direction the selected service is displayed.
     const side = Math.max(-1, Math.min(1, state.side));
@@ -208,7 +210,7 @@ function mountMuse() {
 
   const loader = new GLTFLoader();
   // Relative to this module, not the current browser URL.
-  loader.load(new URL('./assets/muse-smooth.glb', import.meta.url).href, gltf => {
+  loader.load(new URL('./assets/muse-anchor.glb', import.meta.url).href, gltf => {
     try {
       const model = gltf.scene;
       model.updateWorldMatrix(true,true);
