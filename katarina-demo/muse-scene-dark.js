@@ -179,9 +179,7 @@ function mountMuse() {
     const side = Math.max(-1, Math.min(1, state.side));
     const left = Math.max(0, -side), right = Math.max(0, side);
     pivot.scale.setScalar(1 + .08 * (left + right));
-    key.position.set(3.9 - 7.8 * left, 3.5, 2.0);
-    fill.position.set(-3.2 + 6.4 * left, 1.1, 2.0);
-    key.intensity = 3.60; fill.intensity = .72;
+    // Keep the studio lighting fixed while the Muse rotates and scales.
 
     // Model is centred at the origin; face is near top +0.40 * model height.
     const tan = Math.tan(THREE.MathUtils.degToRad(camera.fov * .5));
