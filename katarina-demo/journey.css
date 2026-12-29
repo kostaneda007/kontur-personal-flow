@@ -73,3 +73,6 @@ body{font-family:"Century Gothic",KatarinaUI,system-ui,sans-serif}
 .cert-layout{grid-template-columns: minmax(0,.8fr) minmax(0,1.1fr) minmax(0,1.1fr);align-items:center}.cert-muse{height:clamp(280px,44vw,500px);min-width:0}.footer-content{grid-template-columns:1fr .85fr minmax(180px,1fr) .85fr;align-items:center}.footer-muse{height:340px;min-height:0;border-bottom:0}.journey#footer{min-height:0}.journey#footer .footer-content{padding-top:0}@media(max-width:760px){.cert-layout,.footer-content{grid-template-columns:1fr}.cert-muse{height:320px}.footer-muse{height:300px}}
 
 .js-reveal .reveal:not(.in-view){opacity:.88;transform:translateY(12px)}
+
+/* Keep doctor cards at one width while the stage opens horizontally. */
+.team-layout{transition:grid-template-columns .95s cubic-bezier(.22,.75,.22,1),gap .95s cubic-bezier(.22,.75,.22,1)}.team-layout #doctors,.team-layout.team-browsing #doctors{grid-auto-columns:clamp(210px,22vw,280px)}.team-layout .muse-frame{transition:opacity .85s ease,border-color .85s ease}.team-layout.team-browsing .muse-frame{opacity:0}@media(max-width:760px){.team-layout #doctors,.team-layout.team-browsing #doctors{grid-auto-columns:77%}.team-layout.team-browsing .muse-frame{min-height:0;height:0}}@media(prefers-reduced-motion:reduce){.team-layout,.muse-frame{transition:none!important}}
