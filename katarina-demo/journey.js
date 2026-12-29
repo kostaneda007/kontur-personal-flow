@@ -28,7 +28,7 @@ const aboutView=sceneFrame('about',{yaw:Math.PI*2+aboutSide*Math.PI/5,framing:0,
 const background=full({yaw:Math.PI*2+.8,framing:.20,centerY:.08,alpha:.34,blur:20});
 const certView=sceneFrame('cert',{yaw:Math.PI*2+Math.PI/7,framing:0,centerY:0,alpha:.98});
 const journalView=full({yaw:Math.PI*2-.6,framing:.1,centerY:.04,alpha:.30,blur:20});
-const footerView=sceneFrame('footer',{yaw:Math.PI*2,framing:0,centerY:0,alpha:1});
+const footerView=sceneFrame('footer',{yaw:Math.PI*2-Math.PI*62/180,framing:0,centerY:0,alpha:1});
 if(Y<serviceEnd){show(blend(portrait,offLeft,fraction(Y,heroEnd,serviceEnd)));return}
 if(Y<teamIn){const t=fraction(Y,serviceEnd,teamIn);show({...offLeft,yaw:offLeft.yaw-.42*Math.sin(Math.PI*t),x:offLeft.x+W*.05*Math.sin(Math.PI*t)});return}
 if(Y<teamSettle){show(blend(offLeft,teamView,fraction(Y,teamIn,teamSettle)));return}
