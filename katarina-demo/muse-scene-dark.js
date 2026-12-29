@@ -194,7 +194,7 @@ function mountMuse() {
     const cue=journeyState?.active?journeyState:null;
     pivot.rotation.y = cue?cue.yaw:state.yaw;
     // Feet gently approach the viewer at the start; fade the pitch out into the portrait.
-    pivot.rotation.x = cue?cue.pitch:-(Math.PI * 20 / 180) * (1 - state.p);
+    pivot.rotation.x = cue?cue.pitch:(Math.PI / 180) * (-20 + 12 * Math.min(1, Math.abs(state.side))) * (1 - state.p);
     // The light follows the same eased hover state as the actual model,
     // from the direction the selected service is displayed.
     const side = Math.max(-1, Math.min(1, state.side));
