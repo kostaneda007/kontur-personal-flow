@@ -56,7 +56,7 @@ function mountMuse() {
   let frameWidth = 0, frameHeight = 0, firstFrame = true;
 
   let scene, camera, pivot, key, fill;
-  let journeyState=null, heroVisible=true;
+  let journeyState=null, heroVisible=true, journeyYaw=null, journeyPitch=null;
   function invalidate() {
     if (!raf && loaded && !lost && !failed && visible && !document.hidden) {
       raf = requestAnimationFrame(draw);
@@ -76,13 +76,13 @@ function mountMuse() {
   window.addEventListener('katarina-direction', e => { direction = e.detail; setPose(); }, {capture:true});
   function applyJourney(j) {
     if(!j?.active){
-      journeyState=null;
+      journeyState=null;journeyYaw=null;journeyPitch=null;
       if(target.parentElement!==host)host.insertBefore(target,fallback);
       target.classList.remove('journey-canvas');
       for(const k of ['left','top','width','height','opacity','filter','visibility','transform'])target.style.removeProperty(k);
       visible=heroVisible;resized=true;invalidate();return;
     }
-    journeyState=j;
+    if(!journeyState){journeyYaw=state.yaw;journeyPitch=-(Math.PI*20/180)*(1-state.p)}journeyState=j;
     if(target.parentElement!==document.body)document.body.append(target);
     target.classList.add('journey-canvas');
     Object.assign(target.style,{left:j.x+'px',top:(j.y+(j.shiftY||0))+'px',width:j.w+'px',height:j.h+'px',opacity:String(j.alpha||0),filter:'blur('+Math.min(24,j.blur||0)+'px)',visibility:j.alpha>0.015?'visible':'hidden'});
@@ -189,12 +189,13 @@ function mountMuse() {
     state.p = lerp(state.p, desired.p, k);
     state.yaw = lerp(state.yaw, desired.yaw, k);
     state.side = lerp(state.side, desired.side, k);
-    const settled = Math.abs(state.p-desired.p) < .0004 && Math.abs(state.yaw-desired.yaw) < .003 && Math.abs(state.side-desired.side)<.003;
+    let settled = Math.abs(state.p-desired.p) < .0004 && Math.abs(state.yaw-desired.yaw) < .003 && Math.abs(state.side-desired.side)<.003;
     if (settled) state = {...desired};
     const cue=journeyState?.active?journeyState:null;
-    pivot.rotation.y = cue?cue.yaw:state.yaw;
+    if(cue){const delta=Math.atan2(Math.sin(cue.yaw-journeyYaw),Math.cos(cue.yaw-journeyYaw));journeyYaw=(journeyYaw??state.yaw)+delta*k;journeyPitch=lerp(journeyPitch??0,cue.pitch,k);settled=settled&&Math.abs(delta)<.003&&Math.abs(journeyPitch-cue.pitch)<.003;}
+    pivot.rotation.y = cue?journeyYaw:state.yaw;
     // Feet gently approach the viewer at the start; fade the pitch out into the portrait.
-    pivot.rotation.x = cue?cue.pitch:(Math.PI / 180) * (-20 + 12 * Math.min(1, Math.abs(state.side))) * (1 - state.p);
+    pivot.rotation.x = cue?journeyPitch:(Math.PI / 180) * (-20 + 12 * Math.min(1, Math.abs(state.side))) * (1 - state.p);
     // The light follows the same eased hover state as the actual model,
     // from the direction the selected service is displayed.
     const side = Math.max(-1, Math.min(1, state.side));

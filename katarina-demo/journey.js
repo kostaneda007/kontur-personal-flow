@@ -2,14 +2,14 @@
 const reduce=matchMedia('(prefers-reduced-motion: reduce)'),clamp=v=>Math.max(0,Math.min(1,v));
 const sections=Object.fromEntries(['services','team','equipment','about','reviews','prices','certificates','journal','contacts','footer'].map(id=>[id,document.getElementById(id)]));
 const frames={team:document.getElementById('team-frame'),about:document.getElementById('about-muse'),cert:document.getElementById('cert-muse'),footer:document.getElementById('footer-muse')};
-let scheduled=false,teamDismissAt=null,teamBrowsing=false;
+let scheduled=false,teamDismissAt=null,teamBrowsing=false,aboutSide=0;
 const smooth=x=>{x=clamp(x);return x*x*(3-2*x)};
 const mix=(a,b,t)=>a+(b-a)*t;
 const keys=['x','y','w','h','yaw','pitch','alpha','blur','framing','centerY','centerX'];
 function emit(o){window.katarinaJourneyState=o;window.dispatchEvent(new CustomEvent('katarina-journey',{detail:o}));}
 function state(o){return {active:true,mode:'path',x:0,y:0,w:innerWidth,h:innerHeight,yaw:Math.PI*2,pitch:0,alpha:1,blur:0,framing:0,centerY:0,centerX:0,...o}}
 function blend(a,b,t){const o=state({});for(const k of keys)o[k]=mix(a[k],b[k],smooth(t));return o}
-function sceneFrame(key,o){const r=frames[key].getBoundingClientRect();return state({x:r.left,y:r.top,w:Math.max(1,r.width),h:Math.max(1,r.height),...o})}
+function sceneFrame(key,o){const r=frames[key].getBoundingClientRect(),H=innerHeight,W=innerWidth;const h=Math.max(1,Math.min(r.height,H*.84)),w=Math.max(1,Math.min(r.width,W*.92));const x=Math.max(W*.02,Math.min(W-w-W*.02,r.left+(r.width-w)/2)),y=Math.max(H*.06,Math.min(H-h-H*.06,r.top+(r.height-h)/2));return state({x,y,w,h,...o})}
 function full(o={}){return state(o)}
 function show(o){if(reduce.matches){o.blur=0;o.yaw=Math.PI*2;o.pitch=0}o.alpha=clamp(o.alpha);emit(o)}
 function at(el){return scrollY+el.getBoundingClientRect().top}
@@ -19,34 +19,35 @@ const heroEnd=service-H,serviceEnd=service+H*.2,teamIn=team-H*.93,teamSettle=tea
 if(teamBrowsing&&(Y>aboutIn||sections.team.getBoundingClientRect().top>H*1.5)){frames.team.closest('.team-layout')?.classList.remove('team-browsing');teamDismissAt=null;teamBrowsing=false}
 if(Y<heroEnd){emit({active:false});return}
 const portrait=full({yaw:Math.PI*2-Math.PI*38/180,framing:1,centerY:.40,centerX:W<760?0:-.26});
-const offLeft=full({x:-W*.42,y:-H*.12,yaw:Math.PI*2-2.02,framing:.85,centerY:.32,centerX:W<760?0:-.14,alpha:.25,blur:24});
-const baseTeam=sceneFrame('team',{yaw:Math.PI*2-.1,framing:.55,centerY:.24});
-const teamAway=full({x:-W*.28,y:H*.1,yaw:baseTeam.yaw-1.1,framing:.65,centerY:.22,alpha:.26,blur:22});let teamView=baseTeam;if(teamDismissAt!==null){const t=fraction(performance.now(),teamDismissAt,teamDismissAt+560);teamView=blend(baseTeam,teamAway,t);if(t<1)request();else if(!teamBrowsing){teamBrowsing=true;frames.team.closest('.team-layout')?.classList.add('team-browsing')}}
+const offLeft=full({x:-W*.16,y:0,yaw:Math.PI*2-2.25,framing:0,centerY:0,centerX:0,alpha:.30,blur:22});
+const baseTeam=sceneFrame('team',{yaw:Math.PI*2-.1,framing:.48,centerY:.24});
+const teamAway=full({x:-W*.14,y:0,yaw:baseTeam.yaw-1.1,framing:0,centerY:0,alpha:.30,blur:20});let teamView=baseTeam;if(teamDismissAt!==null){const t=fraction(performance.now(),teamDismissAt,teamDismissAt+560);teamView=blend(baseTeam,teamAway,t);if(t<1)request();else if(!teamBrowsing){teamBrowsing=true;frames.team.closest('.team-layout')?.classList.add('team-browsing')}}
 if(teamBrowsing)teamView=teamAway;
-const equipmentView=full({x:0,y:H*.1,yaw:Math.PI*2+.45,framing:.25,centerY:.10,alpha:.40,blur:20});
-const aboutView=sceneFrame('about',{yaw:Math.PI*2,framing:0,centerY:0,alpha:1});
-const background=full({yaw:Math.PI*2+.7,framing:.9,centerY:.32,alpha:.28,blur:22});
-const certView=sceneFrame('cert',{yaw:Math.PI*2-.3,framing:.25,centerY:.08,alpha:.95});
-const journalView=full({yaw:Math.PI*2+.5,framing:.65,centerY:.25,alpha:.26,blur:22});
+const equipmentView=full({x:0,y:0,yaw:Math.PI*2-1.4,framing:0,centerY:0,alpha:.48,blur:18});
+const aboutView=sceneFrame('about',{yaw:Math.PI*2+aboutSide*Math.PI/5,framing:0,centerY:0,alpha:1});
+const background=full({yaw:Math.PI*2+.8,framing:.20,centerY:.08,alpha:.34,blur:20});
+const certView=sceneFrame('cert',{yaw:Math.PI*2+Math.PI/7,framing:0,centerY:0,alpha:.98});
+const journalView=full({yaw:Math.PI*2-.6,framing:.1,centerY:.04,alpha:.30,blur:20});
 const footerView=sceneFrame('footer',{yaw:Math.PI*2,framing:0,centerY:0,alpha:1});
 if(Y<serviceEnd){show(blend(portrait,offLeft,fraction(Y,heroEnd,serviceEnd)));return}
-if(Y<teamIn){show(offLeft);return}
+if(Y<teamIn){const t=fraction(Y,serviceEnd,teamIn);show({...offLeft,yaw:offLeft.yaw-.42*Math.sin(Math.PI*t),x:offLeft.x+W*.05*Math.sin(Math.PI*t)});return}
 if(Y<teamSettle){show(blend(offLeft,teamView,fraction(Y,teamIn,teamSettle)));return}
-if(Y<equipIn){show(teamView);return}
+if(Y<equipIn){const t=fraction(Y,teamSettle,equipIn);show({...teamView,yaw:teamView.yaw+.32*Math.sin(Math.PI*t)});return}
 if(Y<equipSettle){show(blend(teamView,equipmentView,fraction(Y,equipIn,equipSettle)));return}
-if(Y<aboutIn){show(equipmentView);return}
+if(Y<aboutIn){const t=fraction(Y,equipSettle,aboutIn);show({...equipmentView,yaw:equipmentView.yaw-.70*Math.sin(Math.PI*t)});return}
 if(Y<aboutSettle){show(blend(equipmentView,aboutView,fraction(Y,aboutIn,aboutSettle)));return}
-if(Y<reviewIn){show(aboutView);return}
+if(Y<reviewIn){const t=fraction(Y,aboutSettle,reviewIn);show({...aboutView,yaw:aboutView.yaw+.16*Math.sin(Math.PI*t)});return}
 if(Y<reviewSettle){show(blend(aboutView,background,fraction(Y,reviewIn,reviewSettle)));return}
-if(Y<certIn){show(background);return}
+if(Y<certIn){const t=fraction(Y,reviewSettle,certIn);show({...background,yaw:background.yaw+.82*Math.sin(Math.PI*t)});return}
 if(Y<certSettle){show(blend(background,certView,fraction(Y,certIn,certSettle)));return}
-if(Y<journalIn){show(certView);return}
+if(Y<journalIn){const t=fraction(Y,certSettle,journalIn);show({...certView,yaw:certView.yaw+.18*Math.sin(Math.PI*t)});return}
 if(Y<journalSettle){show(blend(certView,journalView,fraction(Y,journalIn,journalSettle)));return}
-if(Y<footIn){show(journalView);return}
+if(Y<footIn){const t=fraction(Y,journalSettle,footIn);show({...journalView,yaw:journalView.yaw-.72*Math.sin(Math.PI*t)});return}
 if(Y<footSettle){show(blend(journalView,footerView,fraction(Y,footIn,footSettle)));return}
 show(footerView);
 }
 function request(){if(!scheduled){scheduled=true;requestAnimationFrame(update)}}
+document.querySelectorAll('#about .branch-card').forEach((el,i)=>{const change=()=>{aboutSide=i===0?-1:1;request()};const reset=()=>{aboutSide=0;request()};el.addEventListener('pointerenter',change);el.addEventListener('pointerleave',reset);el.addEventListener('focusin',change);el.addEventListener('focusout',reset)});
 addEventListener('scroll',request,{passive:true});addEventListener('resize',request);reduce.addEventListener?.('change',request);
 function dismissTeam(){if(teamDismissAt===null){teamDismissAt=performance.now();request()}}
 const doctorRail=document.getElementById('doctors');doctorRail?.addEventListener('pointerdown',dismissTeam,{passive:true});
