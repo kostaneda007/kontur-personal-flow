@@ -5,23 +5,23 @@ const frames={team:document.getElementById('team-frame'),about:document.getEleme
 let scheduled=false,teamDismissAt=null,teamBrowsing=false,aboutSide=0;
 const smooth=x=>{x=clamp(x);return x*x*(3-2*x)};
 const mix=(a,b,t)=>a+(b-a)*t;
-const keys=['x','y','w','h','yaw','pitch','alpha','blur','framing','centerY','centerX'];
+const keys=['x','y','w','h','yaw','pitch','alpha','blur','framing','centerY','centerX','freeLook','teamCenter'];
 function emit(o){window.katarinaJourneyState=o;window.dispatchEvent(new CustomEvent('katarina-journey',{detail:o}));}
-function state(o){return {active:true,mode:'path',x:0,y:0,w:innerWidth,h:innerHeight,yaw:Math.PI*2,pitch:0,alpha:1,blur:0,framing:0,centerY:0,centerX:0,...o}}
+function state(o){return {active:true,mode:'path',x:0,y:0,w:innerWidth,h:innerHeight,yaw:Math.PI*2,pitch:0,alpha:1,blur:0,framing:0,centerY:0,centerX:0,freeLook:0,teamCenter:0,...o}}
 function blend(a,b,t){const o=state({});for(const k of keys)o[k]=mix(a[k],b[k],smooth(t));return o}
-function sceneFrame(key,o){const r=frames[key].getBoundingClientRect(),H=innerHeight,W=innerWidth;const h=Math.max(1,Math.min(r.height,H*.84)),w=Math.max(1,Math.min(r.width,W*.92));const x=Math.max(W*.02,Math.min(W-w-W*.02,r.left+(r.width-w)/2)),y=Math.max(H*.06,Math.min(H-h-H*.06,r.top+(r.height-h)/2));return state({x,y,w,h,...o})}
+function sceneFrame(key,o){const r=frames[key].getBoundingClientRect(),H=innerHeight,W=innerWidth;const h=Math.max(1,Math.min(r.height,H*.84)),w=Math.max(1,Math.min(r.width,W*.92));const x=Math.max(W*.02,Math.min(W-w-W*.02,r.left+(r.width-w)/2)),y=Math.max(H*.06,Math.min(H-h-H*.06,r.top+(r.height-h)/2));return key==='team'?state({x:r.left+(r.width-w)/2,y:r.top+(r.height-h)/2,w,h,...o}):state({x,y,w,h,...o})}
 function full(o={}){return state(o)}
 function show(o){if(reduce.matches){o.blur=0;o.yaw=Math.PI*2;o.pitch=0}o.alpha=clamp(o.alpha);emit(o)}
 function at(el){return scrollY+el.getBoundingClientRect().top}
 function fraction(y,a,b){return clamp((y-a)/Math.max(1,b-a))}
 function update(){scheduled=false;const H=innerHeight,W=innerWidth,Y=scrollY,service=at(sections.services),team=at(frames.team),equipment=at(sections.equipment),about=at(frames.about),reviews=at(sections.reviews),cert=at(frames.cert),journal=at(sections.journal),foot=at(frames.footer);
-const heroEnd=service-H,serviceEnd=service+H*.2,teamIn=team-H*.93,teamSettle=team-H*.30,equipIn=Math.max(teamSettle+1,equipment-H*.72),equipSettle=equipment+H*.02,aboutIn=at(sections.about)-H*.75,aboutSettle=about-H*.25,reviewIn=reviews-H*.75,reviewSettle=reviews+H*.08,certIn=at(sections.certificates)-H*.75,certSettle=cert-H*.25,journalIn=journal-H*.72,journalSettle=journal+H*.02,footIn=at(sections.footer)-H*.75,footSettle=Math.max(footIn+1,Math.min(foot-H*.15,document.documentElement.scrollHeight-H));
+const heroEnd=service-H,serviceEnd=service+H*.2,teamIn=team-H*.93,teamSettle=team-H*.46,equipIn=Math.max(teamSettle+1,Math.min(equipment-H*.72,team-H*.08)),equipSettle=equipment+H*.02,aboutIn=at(sections.about)-H*.75,aboutSettle=about-H*.25,reviewIn=reviews-H*.75,reviewSettle=reviews+H*.08,certIn=at(sections.certificates)-H*.75,certSettle=cert-H*.25,journalIn=journal-H*.72,journalSettle=journal+H*.02,footIn=at(sections.footer)-H*.75,footSettle=Math.max(footIn+1,Math.min(foot-H*.15,document.documentElement.scrollHeight-H));
 if(teamDismissAt!==null&&(Y>aboutIn||sections.team.getBoundingClientRect().top>H*1.5)){frames.team.closest('.team-layout')?.classList.remove('team-browsing','team-departing');teamDismissAt=null;teamBrowsing=false}
 if(Y<heroEnd){emit({active:false});return}
 const portrait=full({yaw:Math.PI*2-Math.PI*62/180,framing:1,centerY:.40,centerX:W<760?0:-.26});
 const offLeft=full({x:-W*.16,y:0,yaw:Math.PI*2-2.25,framing:0,centerY:0,centerX:0,alpha:.30,blur:22});
 // C / specialists: head-to-waist editorial portrait, with a little headroom.
-const baseTeam=sceneFrame('team',{yaw:Math.PI*2-.1,framing:.94,centerY:.335});
+const baseTeam=sceneFrame('team',{yaw:Math.PI*2-.1,framing:.90,centerY:.300,teamCenter:1,freeLook:1});
 const teamAway=full({x:0,y:0,yaw:baseTeam.yaw-1.1,framing:0,centerY:0,alpha:.30,blur:20});
 let teamView=baseTeam;
 if(teamDismissAt!==null&&!teamBrowsing){
@@ -29,7 +29,7 @@ if(teamDismissAt!==null&&!teamBrowsing){
   // First ease out of the card without altering its aspect ratio; then blend
   // the softly blurred figure into the next continuous full-stage composition.
   // Never hide the Muse: the final state is the blurred centre.
-  const exit=state({...baseTeam,x:baseTeam.x-baseTeam.w*.72,y:baseTeam.y-H*.065,yaw:baseTeam.yaw-.83,framing:.66,centerY:.27,alpha:.36,blur:15});
+  const exit=state({...baseTeam,x:baseTeam.x-baseTeam.w*.72,y:baseTeam.y-H*.065,yaw:baseTeam.yaw-.83,framing:.66,centerY:.27,teamCenter:0,freeLook:0,alpha:.36,blur:15});
   teamView=t<.58?blend(baseTeam,exit,t/.58):blend(exit,teamAway,(t-.58)/.42);
   if(t<1)request();
   else {
@@ -41,7 +41,7 @@ if(teamDismissAt!==null&&!teamBrowsing){
 }
 if(teamBrowsing)teamView=teamAway;
 const equipmentView=full({x:0,y:0,yaw:Math.PI*2-1.4,framing:0,centerY:0,alpha:.48,blur:18});
-const aboutView=sceneFrame('about',{yaw:Math.PI*2+aboutSide*Math.PI/5,framing:0,centerY:0,alpha:1});
+const aboutView=sceneFrame('about',{yaw:Math.PI*2+aboutSide*Math.PI/5,framing:0,centerY:0,alpha:1,freeLook:aboutSide===0?1:0});
 const background=full({yaw:Math.PI*2+.8,framing:.20,centerY:.08,alpha:.34,blur:20});
 const certView=sceneFrame('cert',{yaw:Math.PI*2+Math.PI/7,framing:0,centerY:0,alpha:.98});
 const journalView=full({yaw:Math.PI*2-.6,framing:.1,centerY:.04,alpha:.30,blur:20});

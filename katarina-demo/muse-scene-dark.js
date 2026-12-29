@@ -57,6 +57,13 @@ function mountMuse() {
 
   let scene, camera, pivot, key, fill;
   let journeyState=null, heroVisible=true, journeyYaw=null, journeyPitch=null;
+  const finePointer=matchMedia("(hover: hover) and (pointer: fine)");
+  let pointerX=0,pointerY=0,pointerYaw=0,pointerPitch=0;
+  const silhouette=[]; const projected=new THREE.Vector3();
+  function resetPointer(){pointerX=0;pointerY=0;invalidate()}
+  window.addEventListener("pointermove",e=>{if(reduced||!finePointer.matches||e.pointerType!=="mouse")return;const x=2*e.clientX/Math.max(1,innerWidth)-1,y=2*e.clientY/Math.max(1,innerHeight)-1; if(Math.abs(x-pointerX)+Math.abs(y-pointerY)<.025)return;pointerX=x;pointerY=y;invalidate()},{passive:true});
+  document.documentElement.addEventListener("pointerleave",resetPointer,{passive:true});
+  window.addEventListener("blur",resetPointer);
   // A low-energy, temporary idle breath only in the clearly visible compositions.
   const IDLE_DELAY=320, IDLE_DURATION=18000, IDLE_INTERVAL=1000/12;
   let idleTimer=0, activityAt=performance.now(), idleRoll=0;
@@ -120,7 +127,7 @@ function mountMuse() {
   const motionChanged = e => {
     reduced = e.matches;
     clearIdle();
-    if(reduced){idleRoll=0;}else{activityAt=performance.now();}
+    if(reduced){idleRoll=0;pointerYaw=pointerPitch=pointerX=pointerY=0;}else{activityAt=performance.now();}
     canvas.style.transition = reduced ? 'none' : 'opacity 220ms ease';
     setPose();
   };
@@ -221,7 +228,14 @@ function mountMuse() {
     if (settled) state = {...desired};
     const cue=journeyState?.active?journeyState:null;
     if(cue){const delta=Math.atan2(Math.sin(cue.yaw-journeyYaw),Math.cos(cue.yaw-journeyYaw));journeyYaw=(journeyYaw??state.yaw)+delta*k;journeyPitch=lerp(journeyPitch??0,cue.pitch,k);settled=settled&&Math.abs(delta)<.003&&Math.abs(journeyPitch-cue.pitch)<.003;}
-    pivot.rotation.y = cue?journeyYaw:state.yaw;
+    // Cursor only adds a small look in free, clear poses.
+    const free=(!reduced&&finePointer.matches)?(cue?clamp01(cue.freeLook)*(cue.alpha>.85&&cue.blur<1?1:0):(!direction?1-ease(clamp01((state.p-.30)/.20)):0)):0;
+    const targetYaw=pointerX*Math.PI*8/180*free,targetPitch=-pointerY*Math.PI*2/180*free;
+    const pk=firstFrame||reduced?1:1-Math.exp(-7*dt);
+    pointerYaw=lerp(pointerYaw,targetYaw,pk);pointerPitch=lerp(pointerPitch,targetPitch,pk);
+    if(Math.abs(pointerYaw-targetYaw)<.001)pointerYaw=targetYaw;else settled=false;
+    if(Math.abs(pointerPitch-targetPitch)<.001)pointerPitch=targetPitch;else settled=false;
+    pivot.rotation.y = (cue?journeyYaw:state.yaw)+pointerYaw;
     // Gentle lateral lean, ±1.15° over six seconds, with a quiet fade-in/out.
     // The regular scroll render always wins; idle rendering is limited to 12fps.
     const elapsed=t-activityAt;
@@ -236,7 +250,7 @@ function mountMuse() {
     // prolong a blurred or hidden idle animation.
     if(!swayActive&&Math.abs(idleRoll)>.0002&&canSway())settled=false;
     // Feet gently approach the viewer at the start; fade the pitch out into the portrait.
-    pivot.rotation.x = cue?journeyPitch:(Math.PI / 180) * (-20 + 12 * Math.min(1, Math.abs(state.side))) * (1 - state.p);
+    pivot.rotation.x = (cue?journeyPitch:(Math.PI / 180) * (-20 + 12 * Math.min(1, Math.abs(state.side))) * (1 - state.p))+pointerPitch;
     // The light follows the same eased hover state as the actual model,
     // from the direction the selected service is displayed.
     const side = Math.max(-1, Math.min(1, state.side));
@@ -258,7 +272,13 @@ function mountMuse() {
     const z = viewHeight / (2*tan) + depth * .5;
     // Both camera and target shift left so the face appears on the right, with
     // minimal horizontal offset on mobile. This does not tilt/change the model.
-    const lookX = cue?.mode==="path"?viewHeight*aspect*cue.centerX:cue ? (cue.mode==="portrait"&&!mobile?-viewHeight*aspect*.26:0) : mobile ? 0 : -viewHeight * aspect * .26 * state.p;
+    let lookX = cue?.mode==="path"?viewHeight*aspect*cue.centerX:cue ? (cue.mode==="portrait"&&!mobile?-viewHeight*aspect*.26:0) : mobile ? 0 : -viewHeight * aspect * .26 * state.p;
+    // Centre the visible head-to-waist silhouette rather than the origin/head.
+    if(cue?.teamCenter>.01&&silhouette.length){
+      pivot.updateMatrix();let minX=Infinity,maxX=-Infinity;
+      for(const v of silhouette){projected.copy(v).applyMatrix4(pivot.matrix);const d=z-projected.z;if(d<=.01)continue;const by=(projected.y-lookY)*z/d;if(Math.abs(by)>viewHeight*.56)continue;const bx=projected.x*z/d;minX=Math.min(minX,bx);maxX=Math.max(maxX,bx);}
+      if(Number.isFinite(minX)&&Number.isFinite(maxX)){const midpoint=(minX+maxX)/2;lookX+=Math.max(-height*.22,Math.min(height*.22,midpoint))*clamp01(cue.teamCenter);}
+    }
     camera.position.set(lookX, lookY, z);
     camera.lookAt(lookX, lookY, 0);
     camera.near = Math.max(.001, z - depth - height * 2);
@@ -298,6 +318,8 @@ function mountMuse() {
         }
       });
       pivot.add(model);
+      model.updateWorldMatrix(true,true);
+      model.traverse(o=>{if(!o.isMesh||!o.geometry?.attributes?.position)return;const pos=o.geometry.attributes.position,step=Math.max(1,Math.floor(pos.count/1800));for(let i=0;i<pos.count;i+=step){const p=new THREE.Vector3().fromBufferAttribute(pos,i).applyMatrix4(o.matrixWorld);if(p.y>-height*.08)silhouette.push(p);}});
       loaded = true;
       state = {...desired};
       invalidate();
