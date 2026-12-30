@@ -112,9 +112,13 @@ function mountMuse() {
   window.addEventListener('keydown',noteActivity,{capture:true});
   function applyJourney(j) {
     if(!j?.active){
+      if(!journeyState)return;
+      // Preserve the last orientation through reverse hand-off.
+      state.yaw=desired.yaw+Math.atan2(Math.sin((journeyYaw??state.yaw)-desired.yaw),Math.cos((journeyYaw??state.yaw)-desired.yaw));
       journeyState=null;journeyYaw=null;journeyPitch=null;
       if(target.parentElement!==host)host.insertBefore(target,fallback);
       target.classList.remove('journey-canvas');
+      host.classList.remove('journey-handoff');
       for(const k of ['left','top','width','height','opacity','filter','visibility','transform'])target.style.removeProperty(k);
       visible=heroVisible;resized=true;invalidate();return;
     }
@@ -122,11 +126,11 @@ function mountMuse() {
     // Keep the 3D canvas inside the hero stacking context until the hero
     // actually leaves the viewport, beneath the interactive second-screen UI.
     const heroOnScreen=host.getBoundingClientRect().bottom>4;
-    if(heroOnScreen){if(target.parentElement!==host)host.insertBefore(target,fallback)}else if(target.parentElement!==document.body)document.body.append(target);
+    if(heroOnScreen){if(target.parentElement!==host)host.insertBefore(target,fallback);host.classList.add('journey-handoff')}else {host.classList.remove('journey-handoff');if(target.parentElement!==document.body)document.body.append(target);}
     target.classList.add('journey-canvas');
-    Object.assign(target.style,{left:j.x+'px',top:(j.y+(j.shiftY||0))+'px',width:j.w+'px',height:j.h+'px',opacity:String(j.alpha||0),filter:'blur('+Math.min(24,j.blur||0)+'px)',visibility:j.alpha>0.015?'visible':'hidden'});
+    Object.assign(target.style,{left:'0px',top:'0px',transform:`translate3d(${j.x}px,${j.y+(j.shiftY||0)}px,0)`,width:j.w+'px',height:j.h+'px',opacity:String(j.alpha||0),filter:'blur('+Math.min(24,j.blur||0)+'px)',visibility:j.alpha>0.015?'visible':'hidden'});
     visible=j.mode!=='off'&&j.alpha>0.015;
-    if(visible){resized=true;invalidate()}else stop();
+    if(visible){invalidate()}else stop();
   }
   window.addEventListener('katarina-journey',e=>applyJourney(e.detail),{capture:true});
   if(window.katarinaJourneyState)applyJourney(window.katarinaJourneyState);
@@ -190,15 +194,18 @@ function mountMuse() {
   function resize() {
     const rect = canvas.getBoundingClientRect();
     const w = Math.round(rect.width), h = Math.round(rect.height);
+    // Quantise GPU buffer allocation, not visible geometry. Camera keeps the
+    // exact current aspect and the browser scales the buffer without layout jumps.
+    const bw=Math.max(32,Math.ceil(w/64)*64),bh=Math.max(32,Math.ceil(h/64)*64);
     if (w < 2 || h < 2) return false;
-    if (resized || w !== frameWidth || h !== frameHeight) {
-      frameWidth = w; frameHeight = h;
-      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
-      renderer.setSize(w,h,false);
-      camera.aspect = w / h;
-      camera.updateProjectionMatrix();
+    if (resized || bw !== frameWidth || bh !== frameHeight) {
+      frameWidth = bw; frameHeight = bh;
+      const pixelRatio=Math.min(window.devicePixelRatio || 1,1.5);
+      if(renderer.getPixelRatio()!==pixelRatio)renderer.setPixelRatio(pixelRatio);
+      renderer.setSize(bw,bh,false);
       resized = false;
     }
+    if(camera.aspect!==w/h){camera.aspect=w/h;camera.updateProjectionMatrix()}
     return true;
   }
 
@@ -226,7 +233,7 @@ function mountMuse() {
     if (!resize()) { lastTime = 0; return; }
     const dt = lastTime ? Math.min((t-lastTime)/1000, .05) : 1/60;
     lastTime = t;
-    const k = firstFrame || reduced ? 1 : 1 - Math.exp(-13 * dt);
+    const k = firstFrame || reduced ? 1 : 1 - Math.exp(-10 * dt);
     state.p = lerp(state.p, desired.p, k);
     state.yaw = lerp(state.yaw, desired.yaw, k);
     state.side = lerp(state.side, desired.side, k);
@@ -235,7 +242,7 @@ function mountMuse() {
     const cue=journeyState?.active?journeyState:null;
     if(cue){const delta=Math.atan2(Math.sin(cue.yaw-journeyYaw),Math.cos(cue.yaw-journeyYaw));journeyYaw=(journeyYaw??state.yaw)+delta*k;journeyPitch=lerp(journeyPitch??0,cue.pitch,k);settled=settled&&Math.abs(delta)<.003&&Math.abs(journeyPitch-cue.pitch)<.003;}
     // Cursor only adds a small look in free, clear poses.
-    const free=(!reduced&&finePointer.matches)?(cue?clamp01(cue.freeLook)*(cue.alpha>.85&&cue.blur<1?1:0):(!direction?1-ease(clamp01((state.p-.30)/.20)):0)):0;
+    const free=(!reduced&&finePointer.matches)?(cue?clamp01(cue.freeLook)*ease(clamp01((cue.alpha-.72)/.18))*(1-ease(clamp01(cue.blur/5))):(!direction?1-ease(clamp01((state.p-.30)/.20)):0)):0;
     const targetYaw=pointerX*Math.PI*12/180*free,targetPitch=-pointerY*Math.PI*3/180*free;
     const pk=firstFrame||reduced?1:1-Math.exp(-4.8*dt);
     pointerYaw=lerp(pointerYaw,targetYaw,pk);pointerPitch=lerp(pointerPitch,targetPitch,pk);
